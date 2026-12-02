@@ -155,6 +155,28 @@ def complete_project_manual_pdf():
             )
     return "Project Manual PDF not found", 404
 
+@app.route('/summary')
+@app.route('/project-summary')
+@app.route('/download-summary')
+@app.route('/summary.pdf')
+def project_summary_pdf():
+    summary_filename = 'RumorBuster_Project_Summary.pdf'
+    for candidate_dir in [
+        os.path.join(basedir, 'static', 'docs'),
+        os.path.join(basedir, 'public', 'static', 'docs'),
+        os.path.join(basedir, 'api', 'static', 'docs'),
+        basedir
+    ]:
+        if os.path.exists(os.path.join(candidate_dir, summary_filename)):
+            return send_from_directory(
+                candidate_dir,
+                summary_filename,
+                as_attachment=False,
+                download_name='RumorBuster_Project_Summary.pdf',
+                mimetype='application/pdf'
+            )
+    return "Project Summary PDF not found", 404
+
 ALLOWED_EXTENSIONS_IMAGE = {'png', 'jpg', 'jpeg'}
 ALLOWED_EXTENSIONS_VIDEO = {'mp4', 'avi', 'mov'}
 
