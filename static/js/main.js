@@ -438,12 +438,6 @@ window.RumorBusterVerify = (function() {
                     error: 'Slow network detected — request timed out. Please check your connection and retry.'
                 };
             }
-                return {
-                    ok: false,
-                    status: 408,
-                    error: 'Slow network detected — verification timed out after 15 seconds. Please check your connection and retry.'
-                };
-            }
             return {
                 ok: false,
                 status: 0,
@@ -882,6 +876,8 @@ window.RumorBusterVerify = (function() {
     }
 
     return {
+        escapeHtml,
+        safeHttpUrl,
         bindSampleClaimButtons,
         createLoadingStepper,
         showInlineError,
