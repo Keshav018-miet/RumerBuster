@@ -41,7 +41,9 @@
                 <a href="{{ url_for('origin_trace_ui') }}" class="rb-nav-link {% if request.endpoint == 'origin_trace_ui' %}is-active{% endif %}">Origin Tracer</a>
                 <a href="{{ url_for('file_integrity') }}" class="rb-nav-link {% if request.endpoint == 'file_integrity' %}is-active{% endif %}">File Integrity</a>
                 <a href="{{ url_for('history') }}" class="rb-nav-link {% if request.endpoint == 'history' %}is-active{% endif %}">History</a>
+                {% if is_demo_mode %}
                 <a href="{{ url_for('overview') }}" class="rb-nav-link {% if request.endpoint == 'overview' %}is-active{% endif %}">Overview</a>
+                {% endif %}
             </nav>
             {% endif %}
 
@@ -198,6 +200,7 @@
             </div>
             <div class="footer-bottom-bar">
                 <p>&copy; 2026 RumorBuster. Dedicated to digital content verification and media integrity.</p>
+                {% if is_demo_mode %}
                 <div style="margin-top: 0.5rem; display: flex; justify-content: center; gap: 1.5rem; font-size: 0.85rem; flex-wrap: wrap;">
                     <a href="{{ url_for('overview') }}" style="color: var(--accent); text-decoration: none; font-weight: 600;">App Overview</a>
                     <a href="{{ url_for('project_summary_pdf') }}" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 600;">Project Summary (PDF)</a>
@@ -205,6 +208,7 @@
                     <a href="{{ url_for('presentation_guide_pdf') }}" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 500;">Presentation Defense Guide (PDF)</a>
                     <a href="{{ url_for('presentation_slides_pptx') }}" style="color: var(--accent); text-decoration: none; font-weight: 500;">Presentation Slides (.PPTX)</a>
                 </div>
+                {% endif %}
             </div>
         </div>
     </footer>

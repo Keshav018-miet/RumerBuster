@@ -19,6 +19,7 @@
             </div>
             
             <!-- Quick Download Action Bar -->
+            {% if is_demo_mode %}
             <div style="display: flex; flex-direction: column; gap: 0.6rem; align-items: flex-end;">
                 <a href="{{ url_for('presentation_slides_pptx') }}" class="btn" style="background: #38BDF8; color: #0A0F1D; font-weight: 700; font-size: 0.9rem; padding: 0.65rem 1.25rem; border-radius: 8px;">
                     📊 Download Slides (.PPTX)
@@ -30,6 +31,7 @@
                     📘 Project Manual (PDF)
                 </a>
             </div>
+            {% endif %}
         </div>
 
         <!-- Technical Metadata Grid -->
@@ -593,12 +595,14 @@
             <a href="{{ url_for('dashboard') }}" class="btn" style="background: #38BDF8; color: #0A0F1D; font-weight: 700;">
                 🚀 Launch Dashboard
             </a>
+            {% if is_demo_mode %}
             <a href="{{ url_for('presentation_slides_pptx') }}" class="btn btn-secondary" style="border-color: rgba(255,255,255,0.2); color: #fff; background: rgba(255,255,255,0.06);">
                 📊 Download Presentation (.PPTX)
             </a>
             <a href="{{ url_for('complete_project_manual_pdf') }}" target="_blank" class="btn btn-secondary" style="border-color: rgba(255,255,255,0.2); color: #fff; background: rgba(255,255,255,0.06);">
                 📘 View Project Manual (PDF)
             </a>
+            {% endif %}
         </div>
     </div>
 

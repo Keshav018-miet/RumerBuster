@@ -96,9 +96,20 @@ def _find_doc_dir(filename):
             return candidate_dir
     return None
 
+def _redirect_non_demo():
+    if session.get('user_id'):
+        return redirect(url_for('news_analysis'))
+    return redirect(url_for('index'))
+
+@app.context_processor
+def inject_demo_mode():
+    return {'is_demo_mode': bool(session.get('is_demo'))}
+
 @app.route('/presentation-guide')
 @app.route('/download-presentation-guide')
 def presentation_guide_pdf():
+    if not session.get("is_demo"):
+        return _redirect_non_demo()
     pdf_filename = 'RumorBuster_Presentation_Defense_Guide.pdf'
     doc_dir = _find_doc_dir(pdf_filename)
     if doc_dir:
@@ -109,6 +120,8 @@ def presentation_guide_pdf():
 @app.route('/download-presentation')
 @app.route('/presentation.pptx')
 def presentation_slides_pptx():
+    if not session.get("is_demo"):
+        return _redirect_non_demo()
     pptx_filename = 'RumorBuster_Project_Presentation.pptx'
     doc_dir = _find_doc_dir(pptx_filename)
     if doc_dir:
@@ -126,6 +139,8 @@ def presentation_slides_pptx():
 @app.route('/download-manual')
 @app.route('/manual.pdf')
 def complete_project_manual_pdf():
+    if not session.get("is_demo"):
+        return _redirect_non_demo()
     manual_filename = 'RumorBuster_Complete_Project_Manual.pdf'
     doc_dir = _find_doc_dir(manual_filename)
     if doc_dir:
@@ -143,6 +158,8 @@ def complete_project_manual_pdf():
 @app.route('/download-summary')
 @app.route('/summary.pdf')
 def project_summary_pdf():
+    if not session.get("is_demo"):
+        return _redirect_non_demo()
     summary_filename = 'RumorBuster_Project_Summary.pdf'
     doc_dir = _find_doc_dir(summary_filename)
     if doc_dir:
@@ -227,6 +244,8 @@ def index():
 @app.route('/overview')
 @app.route('/about')
 def overview():
+    if not session.get("is_demo"):
+        return _redirect_non_demo()
     benchmarks = {
         "nlp_latency": "2.4 ms",
         "rag_retrieval": "1.8 - 2.4 s",
@@ -257,6 +276,7 @@ def login():
             session['user_id'] = user['id']
             session['username'] = user['username']
             session['email'] = user['email']
+            session['is_demo'] = (user['username'].strip().lower() == 'admin')
             flash(f"Welcome back, {user['username']}!", 'success')
             next_page = request.args.get('next')
             return redirect(next_page if next_page else url_for('dashboard'))

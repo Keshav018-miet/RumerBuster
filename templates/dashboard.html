@@ -19,7 +19,9 @@
 
     <div class="rb-hero-actions">
         <a href="{{ url_for('news_analysis') }}" class="btn">Open News Verifier</a>
+        {% if is_demo_mode %}
         <a href="{{ url_for('overview') }}" class="btn btn-secondary">Architecture Overview</a>
+        {% endif %}
     </div>
 </section>
 
