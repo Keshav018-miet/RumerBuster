@@ -399,19 +399,15 @@ def generate_summary_pdf():
     pdf.table_row(["Serverless Cold Boot", "1.1 s", "Lazy-loaded ML models in Flask"], w_bench)
     pdf.table_row(["Live Web RAG Search", "1.8 - 2.4 s", "5-Source ThreadPool + Gemini 2.5 Flash"], w_bench)
 
-    # Save to project root and static/docs directories so it can also be served on the web app
+    # Save to project root and root static/docs directory (single source of truth)
     filename = "RumorBuster_Project_Summary.pdf"
     base_dir = os.path.dirname(os.path.abspath(__file__))
     root_out = os.path.join(base_dir, filename)
     pdf.output(root_out)
 
-    for sub in [
-        os.path.join(base_dir, "static", "docs"),
-        os.path.join(base_dir, "public", "static", "docs"),
-        os.path.join(base_dir, "api", "static", "docs"),
-    ]:
-        os.makedirs(sub, exist_ok=True)
-        shutil.copy2(root_out, os.path.join(sub, filename))
+    docs_dir = os.path.join(base_dir, "static", "docs")
+    os.makedirs(docs_dir, exist_ok=True)
+    shutil.copy2(root_out, os.path.join(docs_dir, filename))
 
     print(f"SUCCESS: Generated {root_out} ({os.path.getsize(root_out)} bytes) across {pdf.page_no()} pages.")
     return root_out

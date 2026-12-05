@@ -1,4 +1,5 @@
 import os
+import time
 import json
 import requests
 from bs4 import BeautifulSoup
@@ -9,6 +10,7 @@ from multi_source_verifier import (
     fast_extract_keywords,
     live_search_by_keywords,
     SOURCE_TIMEOUT_SECONDS,
+    TOTAL_PIPELINE_BUDGET_SECONDS,
 )
 
 # Optional spaCy NER model
@@ -50,7 +52,7 @@ else:
     ai_client = None
 
 
-def extract_search_query(claim_text: str) -> str:
+def extract_search_query(claim_text: str, timeout_budget: float = 1.4) -> str:
     """
     Smart query-extraction helper:
     1. Cleans input and extracts 5-8 core keywords/entities using Gemini if active.
@@ -61,7 +63,11 @@ def extract_search_query(claim_text: str) -> str:
         return ""
 
     # Try smart Gemini/heuristic extraction from multi_source_verifier
-    query = _verifier_extract_search_query(str(claim_text), use_gemini=bool(ai_client))
+    query = _verifier_extract_search_query(
+        str(claim_text),
+        use_gemini=bool(ai_client),
+        timeout_budget=timeout_budget,
+    )
 
     # If Gemini wasn't active and spaCy NER is loaded, blend named entities + fast keywords
     if not ai_client and nlp is not None:
@@ -131,8 +137,8 @@ def search_live_news(query):
         return []
 
 
-def extract_page_content(url):
-    """Scrapes paragraph text from a URL with a strict 4-second timeout."""
+def extract_page_content(url, timeout_budget: float = 3.5):
+    """Scrapes paragraph text from a URL within the serverless timeout budget."""
     headers = {
         "User-Agent": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -140,7 +146,8 @@ def extract_page_content(url):
         )
     }
     try:
-        response = requests.get(url, headers=headers, timeout=SOURCE_TIMEOUT_SECONDS)
+        req_timeout = (2.0, min(3.2, float(timeout_budget)))
+        response = requests.get(url, headers=headers, timeout=req_timeout)
         response.raise_for_status()
         soup = BeautifulSoup(response.text, "html.parser")
         paragraphs = soup.find_all("p")
@@ -213,22 +220,23 @@ def _active_channel_count() -> int:
 
 def fact_check_claim(claim):
     """
-    Unified Live Web RAG Fact-Checking Pipeline:
-    1. Extracts 5-8 crisp keywords/entities via extract_search_query().
-    2. Queries all free verification channels concurrently (4s strict timeout/source).
-    3. Synthesizes verdict, confidence, summary, and per-source stances via Gemini 2.5 Flash
-       or deterministic multi-source consensus (falling back cleanly to offline TF-IDF if needed).
+    Unified Live Web RAG Fact-Checking Pipeline (strictly bounded within
+    TOTAL_PIPELINE_BUDGET_SECONDS <= 7.5s so serverless deployments never time out).
     """
     from ml_model import FakeNewsModel
 
-    query = extract_search_query(claim)
+    deadline = time.monotonic() + TOTAL_PIPELINE_BUDGET_SECONDS
+
+    q_budget = max(0.0, min(1.4, deadline - time.monotonic() - 5.2))
+    query = extract_search_query(claim, timeout_budget=q_budget)
     if not query:
         query = (claim or "").strip()[:100]
 
     articles = []
     live_error = None
+    search_budget = max(1.0, min(3.8, deadline - time.monotonic() - 2.0))
     try:
-        articles = live_search_by_keywords(query)
+        articles = live_search_by_keywords(query, timeout_budget=search_budget)
     except Exception as e:
         live_error = str(e)
         print(f"Error fetching live articles: {e}")
@@ -238,10 +246,12 @@ def fact_check_claim(claim):
 
     if articles:
         top_articles = articles[:8]
+        rag_budget = max(0.0, deadline - time.monotonic() - 0.15)
         rag_out = helper._run_gemini_rag(
             claim,
             top_articles,
             {"channel_name": "Live Multi-Source Search", "status": "Web Retrieval Active", "trust_score": 50},
+            timeout_budget=rag_budget,
         )
         if rag_out is not None:
             mode = "rag_live"

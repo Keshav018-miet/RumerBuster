@@ -38,33 +38,17 @@ def get_nlp_model():
     return _nlp_model_cache
 
 basedir = os.path.abspath(os.path.dirname(__file__))
-possible_template_dirs = [
-    os.path.join(basedir, 'templates'),
-    os.path.join(basedir, 'api', 'templates'),
-    os.path.join(os.getcwd(), 'templates'),
-    os.path.join(os.getcwd(), 'api', 'templates')
-]
-template_dir = next((d for d in possible_template_dirs if os.path.exists(d)), os.path.join(basedir, 'templates'))
-
-possible_static_dirs = [
-    os.path.join(basedir, 'static'),
-    os.path.join(basedir, 'public', 'static'),
-    os.path.join(basedir, 'api', 'static'),
-    os.path.join(os.getcwd(), 'static'),
-    os.path.join(os.getcwd(), 'public', 'static'),
-    os.path.join(os.getcwd(), 'api', 'static')
-]
-static_dir = next((d for d in possible_static_dirs if os.path.exists(d)), os.path.join(basedir, 'static'))
+template_dir = os.path.join(basedir, 'templates')
+static_dir = os.path.join(basedir, 'static')
 
 app = Flask(__name__, template_folder=template_dir, static_folder=static_dir)
-app.secret_key = "rumorbuster_secret_key_app"
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "rumorbuster_secret_key_app")
 
 @app.route('/static/<path:filename>', endpoint='custom_static_serve')
 def custom_static_serve(filename):
-    for s_dir in possible_static_dirs:
-        target = os.path.join(s_dir, filename)
-        if os.path.exists(target):
-            return send_from_directory(s_dir, filename)
+    target = os.path.join(static_dir, filename)
+    if os.path.exists(target):
+        return send_from_directory(static_dir, filename)
     return "Static asset not found", 404
 
 if os.environ.get('VERCEL'):
@@ -98,18 +82,19 @@ def health():
         "css_found": os.path.exists(os.path.join(app.static_folder, 'css', 'style.css')) if app.static_folder else False
     }
 
+def _find_doc_dir(filename):
+    for candidate_dir in (os.path.join(static_dir, 'docs'), basedir):
+        if os.path.exists(os.path.join(candidate_dir, filename)):
+            return candidate_dir
+    return None
+
 @app.route('/presentation-guide')
 @app.route('/download-presentation-guide')
 def presentation_guide_pdf():
     pdf_filename = 'RumorBuster_Presentation_Defense_Guide.pdf'
-    for candidate_dir in [
-        os.path.join(basedir, 'static', 'docs'),
-        os.path.join(basedir, 'public', 'static', 'docs'),
-        os.path.join(basedir, 'api', 'static', 'docs'),
-        basedir
-    ]:
-        if os.path.exists(os.path.join(candidate_dir, pdf_filename)):
-            return send_from_directory(candidate_dir, pdf_filename, as_attachment=False, mimetype='application/pdf')
+    doc_dir = _find_doc_dir(pdf_filename)
+    if doc_dir:
+        return send_from_directory(doc_dir, pdf_filename, as_attachment=False, mimetype='application/pdf')
     return "Presentation Guide PDF not found", 404
 
 @app.route('/presentation-slides')
@@ -117,20 +102,15 @@ def presentation_guide_pdf():
 @app.route('/presentation.pptx')
 def presentation_slides_pptx():
     pptx_filename = 'RumorBuster_Project_Presentation.pptx'
-    for candidate_dir in [
-        os.path.join(basedir, 'static', 'docs'),
-        os.path.join(basedir, 'public', 'static', 'docs'),
-        os.path.join(basedir, 'api', 'static', 'docs'),
-        basedir
-    ]:
-        if os.path.exists(os.path.join(candidate_dir, pptx_filename)):
-            return send_from_directory(
-                candidate_dir,
-                pptx_filename,
-                as_attachment=True,
-                download_name='RumorBuster_Project_Presentation.pptx',
-                mimetype='application/vnd.openxmlformats-officedocument.presentationml.presentation'
-            )
+    doc_dir = _find_doc_dir(pptx_filename)
+    if doc_dir:
+        return send_from_directory(
+            doc_dir,
+            pptx_filename,
+            as_attachment=True,
+            download_name='RumorBuster_Project_Presentation.pptx',
+            mimetype='application/vnd.openxmlformats-officedocument.presentationml.presentation'
+        )
     return "Presentation Slides PPTX not found", 404
 
 @app.route('/manual')
@@ -139,20 +119,15 @@ def presentation_slides_pptx():
 @app.route('/manual.pdf')
 def complete_project_manual_pdf():
     manual_filename = 'RumorBuster_Complete_Project_Manual.pdf'
-    for candidate_dir in [
-        os.path.join(basedir, 'static', 'docs'),
-        os.path.join(basedir, 'public', 'static', 'docs'),
-        os.path.join(basedir, 'api', 'static', 'docs'),
-        basedir
-    ]:
-        if os.path.exists(os.path.join(candidate_dir, manual_filename)):
-            return send_from_directory(
-                candidate_dir,
-                manual_filename,
-                as_attachment=False,
-                download_name='RumorBuster_Complete_Project_Manual.pdf',
-                mimetype='application/pdf'
-            )
+    doc_dir = _find_doc_dir(manual_filename)
+    if doc_dir:
+        return send_from_directory(
+            doc_dir,
+            manual_filename,
+            as_attachment=False,
+            download_name='RumorBuster_Complete_Project_Manual.pdf',
+            mimetype='application/pdf'
+        )
     return "Project Manual PDF not found", 404
 
 @app.route('/summary')
@@ -161,20 +136,15 @@ def complete_project_manual_pdf():
 @app.route('/summary.pdf')
 def project_summary_pdf():
     summary_filename = 'RumorBuster_Project_Summary.pdf'
-    for candidate_dir in [
-        os.path.join(basedir, 'static', 'docs'),
-        os.path.join(basedir, 'public', 'static', 'docs'),
-        os.path.join(basedir, 'api', 'static', 'docs'),
-        basedir
-    ]:
-        if os.path.exists(os.path.join(candidate_dir, summary_filename)):
-            return send_from_directory(
-                candidate_dir,
-                summary_filename,
-                as_attachment=False,
-                download_name='RumorBuster_Project_Summary.pdf',
-                mimetype='application/pdf'
-            )
+    doc_dir = _find_doc_dir(summary_filename)
+    if doc_dir:
+        return send_from_directory(
+            doc_dir,
+            summary_filename,
+            as_attachment=False,
+            download_name='RumorBuster_Project_Summary.pdf',
+            mimetype='application/pdf'
+        )
     return "Project Summary PDF not found", 404
 
 ALLOWED_EXTENSIONS_IMAGE = {'png', 'jpg', 'jpeg'}

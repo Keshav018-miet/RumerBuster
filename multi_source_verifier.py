@@ -43,9 +43,11 @@ NEWSAPI_KEY = os.getenv("NEWSAPI_KEY")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 GOOGLE_FACT_CHECK_API_KEY = os.getenv("GOOGLE_FACT_CHECK_API_KEY")
 
-# Strict 4-second timeout per external source so no slow host stalls the app
-SOURCE_TIMEOUT_SECONDS = 4.0
-PARALLEL_WAIT_BUDGET_SECONDS = 4.5
+# Strict per-source and overall pipeline timeouts to stay safely inside
+# Vercel serverless limits (combined external HTTP calls <= 7.5s < 8.0s).
+TOTAL_PIPELINE_BUDGET_SECONDS = 7.5
+SOURCE_TIMEOUT_SECONDS = (2.0, 3.2)
+PARALLEL_WAIT_BUDGET_SECONDS = 3.8
 
 DEFAULT_HEADERS = {
     "User-Agent": (
@@ -187,7 +189,7 @@ def fast_extract_keywords(text: str, max_keywords: int = 7) -> str:
     return " ".join(selected)
 
 
-def extract_search_query(text: str, use_gemini: bool = True) -> str:
+def extract_search_query(text: str, use_gemini: bool = True, timeout_budget: float = 1.4) -> str:
     """
     Cleans user input and extracts the 5-8 most important keywords/entities
     using Gemini when configured (with a strict short timeout), falling back
@@ -197,10 +199,10 @@ def extract_search_query(text: str, use_gemini: bool = True) -> str:
     if not cleaned:
         return ""
 
-    # Short inputs (<= 6 words) usually only need stopword/punctuation cleanup
+    # Short inputs (<= 10 words) resolve instantly locally to reserve budget for search & RAG
     word_count = len(cleaned.split())
-    if word_count <= 4:
-        kw = fast_extract_keywords(cleaned, max_keywords=6)
+    if word_count <= 10 or timeout_budget < 0.8:
+        kw = fast_extract_keywords(cleaned, max_keywords=7)
         return kw or cleaned
 
     if use_gemini and ai_client is not None:
@@ -220,7 +222,7 @@ def extract_search_query(text: str, use_gemini: bool = True) -> str:
         ex = ThreadPoolExecutor(max_workers=1)
         try:
             fut = ex.submit(_gemini_keywords)
-            done, _ = wait([fut], timeout=2.0)
+            done, _ = wait([fut], timeout=min(1.4, float(timeout_budget)))
             if fut in done:
                 raw_kw = fut.result()
                 kw_tokens = re.findall(r"[A-Za-z0-9][A-Za-z0-9'\-]*", raw_kw)
@@ -750,7 +752,7 @@ def deduplicate_articles(articles: list, query: str = "") -> list:
     return deduped
 
 
-def _run_concurrent_sources(search_query: str, timeframe_24h: bool = False) -> list:
+def _run_concurrent_sources(search_query: str, timeframe_24h: bool = False, timeout_budget: float = None) -> list:
     """
     Executes all free + configured verification sources in parallel with a hard
     non-blocking ThreadPool wait budget so no single slow source can hang.
@@ -775,11 +777,15 @@ def _run_concurrent_sources(search_query: str, timeframe_24h: bool = False) -> l
     if os.getenv("GOOGLE_FACT_CHECK_API_KEY") or GOOGLE_FACT_CHECK_API_KEY:
         tasks.append(("google_factcheck_api", lambda: fetch_google_factcheck_api(search_query, limit=5)))
 
+    wait_limit = PARALLEL_WAIT_BUDGET_SECONDS
+    if timeout_budget is not None:
+        wait_limit = max(0.5, min(PARALLEL_WAIT_BUDGET_SECONDS, float(timeout_budget)))
+
     all_articles = []
     executor = ThreadPoolExecutor(max_workers=len(tasks))
     try:
         future_map = {executor.submit(fn): name for name, fn in tasks}
-        done, not_done = wait(future_map.keys(), timeout=PARALLEL_WAIT_BUDGET_SECONDS)
+        done, not_done = wait(future_map.keys(), timeout=wait_limit)
         for fut in done:
             try:
                 res = fut.result()
@@ -801,16 +807,16 @@ def _run_concurrent_sources(search_query: str, timeframe_24h: bool = False) -> l
 # PUBLIC AGGREGATION & VERIFICATION APIS
 # ---------------------------------------------------------
 
-def get_recent_context(topic_name: str) -> list:
+def get_recent_context(topic_name: str, timeout_budget: float = None) -> list:
     """
     24-Hour Live Context Retrieval across all concurrent sources.
     Returns top 5 normalized, deduplicated articles.
     """
     clean_query = extract_search_query(topic_name, use_gemini=False) or topic_name
-    return _run_concurrent_sources(clean_query, timeframe_24h=True)[:5]
+    return _run_concurrent_sources(clean_query, timeframe_24h=True, timeout_budget=timeout_budget)[:5]
 
 
-def live_search_by_keywords(query: str) -> list:
+def live_search_by_keywords(query: str, timeout_budget: float = None) -> list:
     """
     Query all verification channels concurrently using extracted keywords.
     Accepts either pre-extracted keywords or a full raw headline/sentence/paragraph.
@@ -822,11 +828,16 @@ def live_search_by_keywords(query: str) -> list:
         return []
 
     raw = query.strip()
-    search_query = extract_search_query(raw, use_gemini=True) if len(raw.split()) > 8 else fast_extract_keywords(raw, max_keywords=7)
+    extract_budget = 1.4 if timeout_budget is None else min(1.4, float(timeout_budget) * 0.25)
+    search_query = (
+        extract_search_query(raw, use_gemini=True, timeout_budget=extract_budget)
+        if len(raw.split()) > 10
+        else fast_extract_keywords(raw, max_keywords=7)
+    )
     if not search_query:
         search_query = raw[:80]
 
-    return _run_concurrent_sources(search_query, timeframe_24h=False)
+    return _run_concurrent_sources(search_query, timeframe_24h=False, timeout_budget=timeout_budget)
 
 
 def verify_claim(user_claim_text: str) -> dict:

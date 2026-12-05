@@ -1,5 +1,6 @@
 import os
 import re
+import time
 import json
 from concurrent.futures import ThreadPoolExecutor, wait
 from dotenv import load_dotenv
@@ -172,10 +173,10 @@ class FakeNewsModel:
             print(f"ML training note: {e}")
             self.model = None
 
-    def extract_keywords(self, text):
+    def extract_keywords(self, text, timeout_budget: float = 1.4):
         try:
             from live_search import extract_search_query
-            q = extract_search_query(text)
+            q = extract_search_query(text, timeout_budget=timeout_budget)
             if q:
                 return q
         except Exception:
@@ -250,12 +251,16 @@ class FakeNewsModel:
             })
         return formatted
 
-    def _run_gemini_rag(self, claim: str, articles: list, source_verification: dict):
+    def _run_gemini_rag(self, claim: str, articles: list, source_verification: dict, timeout_budget: float = 3.2):
         """
         True RAG over retrieved multi-source articles using Gemini 2.5 Flash.
-        Returns parsed strict JSON payload or None on failure/timeout.
+        Respects remaining serverless deadline budget; returns None on timeout/failure.
         """
         if not ai_client or not types or not articles:
+            return None
+        wait_limit = max(0.0, min(3.5, float(timeout_budget)))
+        if wait_limit < 0.8:
+            print(f"[ml_model] Skipping Gemini RAG call (remaining budget {wait_limit:.2f}s < 0.8s).")
             return None
 
         evidence_lines = []
@@ -338,10 +343,10 @@ Rules:
         executor = ThreadPoolExecutor(max_workers=1)
         try:
             fut = executor.submit(_invoke)
-            done, _ = wait([fut], timeout=5.0)
+            done, _ = wait([fut], timeout=wait_limit)
             if fut not in done:
                 fut.cancel()
-                print("[ml_model] Gemini RAG timed out after 5.0s.")
+                print(f"[ml_model] Gemini RAG timed out after {wait_limit:.2f}s.")
                 return None
             response = fut.result()
             parsed = json.loads(response.text)
@@ -525,21 +530,25 @@ Rules:
         }
 
     def predict(self, text, channel_url=None):
+        deadline = time.monotonic() + 7.5
         source_verification = self.verifier.verify_source(channel_url)
-        query = self.extract_keywords(text)
+        q_budget = max(0.0, min(1.4, deadline - time.monotonic() - 5.2))
+        query = self.extract_keywords(text, timeout_budget=q_budget)
 
         live_results = []
         live_error = None
+        search_budget = max(1.0, min(3.8, deadline - time.monotonic() - 2.0))
         try:
             from multi_source_verifier import live_search_by_keywords
-            live_results = live_search_by_keywords(query or text)
+            live_results = live_search_by_keywords(query or text, timeout_budget=search_budget)
         except Exception as e:
             live_error = str(e)
             print(f"[ml_model] Live search failed: {e}")
 
         if live_results:
             top_articles = live_results[:8]
-            rag_out = self._run_gemini_rag(text, top_articles, source_verification)
+            rag_budget = max(0.0, deadline - time.monotonic() - 0.15)
+            rag_out = self._run_gemini_rag(text, top_articles, source_verification, timeout_budget=rag_budget)
 
             if rag_out is not None:
                 mode = "rag_live"
