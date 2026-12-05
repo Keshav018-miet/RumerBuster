@@ -1,13 +1,27 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-    <h2>Forensic Analysis Report</h2>
-    <div>
-        <button class="btn btn-secondary" onclick="window.print()">Print Report</button>
-        <a href="{{ url_for('history') }}" class="btn">Back to History</a>
+<div class="rb-tool-shell is-wide">
+    <div class="rb-tool-header">
+        <div>
+            <div class="rb-tool-title-row">
+                <span class="rb-tool-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                    </svg>
+                </span>
+                <h2>Forensic Analysis Report</h2>
+            </div>
+            <p class="rb-tool-desc">Verified analysis evidence, SHA-256 chain of custody, and diagnostic breakdown.</p>
+        </div>
+        <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
+            <button class="btn btn-secondary" onclick="window.print()">Print Report</button>
+            <a href="{{ url_for('history') }}" class="btn">Back to History</a>
+        </div>
     </div>
-</div>
 
 <div class="report-section">
     <h3>Case Information</h3>
@@ -253,21 +267,31 @@
     {% if record.sha256_hash %}
     <div style="margin-bottom: 1rem;">
         <span class="metadata-label">SHA-256 Hash (Cryptographic Integrity)</span>
-        <div class="hash-box">{{ record.sha256_hash }}</div>
+        <div class="rb-hash-row">
+            <div class="hash-box">{{ record.sha256_hash }}</div>
+            <button type="button" class="rb-hash-copy-btn" data-copy-hash="{{ record.sha256_hash }}">
+                <span class="rb-hash-copy-label">Copy Hash</span>
+            </button>
+        </div>
     </div>
     {% endif %}
 
     {% if record.perceptual_hash %}
     <div style="margin-bottom: 1rem;">
         <span class="metadata-label">Perceptual Hash (Visual Similarity)</span>
-        <div class="hash-box">{{ record.perceptual_hash }}</div>
+        <div class="rb-hash-row">
+            <div class="hash-box">{{ record.perceptual_hash }}</div>
+            <button type="button" class="rb-hash-copy-btn" data-copy-hash="{{ record.perceptual_hash }}">
+                <span class="rb-hash-copy-label">Copy Hash</span>
+            </button>
+        </div>
     </div>
     {% endif %}
 
     {% if record.analysis_type != 'News Analysis' and record.metadata and record.metadata|length > 0 %}
     <h4 style="margin-top: 1.5rem; margin-bottom: 0.5rem;">Extracted Metadata (EXIF / Info)</h4>
     <div class="table-container">
-        <table>
+        <table class="rb-data-table">
             <thead>
                 <tr>
                     <th>Property</th>
@@ -277,8 +301,8 @@
             <tbody>
                 {% for key, value in record.metadata.items() %}
                 <tr>
-                    <td style="font-family: monospace; color: var(--accent);">{{ key }}</td>
-                    <td style="word-break: break-all;">{{ value }}</td>
+                    <td data-label="Property" style="font-family: 'JetBrains Mono', monospace; color: var(--accent);">{{ key }}</td>
+                    <td data-label="Value" style="word-break: break-all;">{{ value }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -292,7 +316,7 @@
 <div class="report-section">
     <h3>Chain of Custody</h3>
     <div class="table-container">
-        <table>
+        <table class="rb-data-table">
             <thead>
                 <tr>
                     <th>Event Time</th>
@@ -302,22 +326,23 @@
             </thead>
             <tbody>
                 <tr>
-                    <td>{{ record.timestamp }}</td>
-                    <td>File/Input Acquired & Registered</td>
-                    <td><span class="badge badge-success">COMPLETED</span></td>
+                    <td data-label="Event Time" style="font-family: 'JetBrains Mono', monospace; font-size: 0.82rem;">{{ record.timestamp }}</td>
+                    <td data-label="Action">File/Input Acquired &amp; Registered</td>
+                    <td data-label="Status"><span class="rb-pill-badge badge-success">COMPLETED</span></td>
                 </tr>
                 <tr>
-                    <td>{{ record.timestamp }}</td>
-                    <td>Cryptographic Hash Calculated</td>
-                    <td><span class="badge badge-success">COMPLETED</span></td>
+                    <td data-label="Event Time" style="font-family: 'JetBrains Mono', monospace; font-size: 0.82rem;">{{ record.timestamp }}</td>
+                    <td data-label="Action">Cryptographic Hash Calculated</td>
+                    <td data-label="Status"><span class="rb-pill-badge badge-success">COMPLETED</span></td>
                 </tr>
                 <tr>
-                    <td>{{ record.timestamp }}</td>
-                    <td>{{ record.analysis_type }} Executed</td>
-                    <td><span class="badge badge-success">COMPLETED</span></td>
+                    <td data-label="Event Time" style="font-family: 'JetBrains Mono', monospace; font-size: 0.82rem;">{{ record.timestamp }}</td>
+                    <td data-label="Action">{{ record.analysis_type }} Executed</td>
+                    <td data-label="Status"><span class="rb-pill-badge badge-success">COMPLETED</span></td>
                 </tr>
             </tbody>
         </table>
     </div>
+</div>
 </div>
 {% endblock %}

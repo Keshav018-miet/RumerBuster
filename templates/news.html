@@ -1,10 +1,23 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h2>News Analysis &amp; Multi-Source RAG Verification</h2>
-<p class="card-desc">Paste any news headline, WhatsApp forward, paragraph, or public article URL (`https://...`) to cross-check it in real time across trusted newsrooms, official press releases, and fact-checkers.</p>
+<div class="rb-tool-shell">
+    <div class="rb-tool-header">
+        <div>
+            <div class="rb-tool-title-row">
+                <span class="rb-tool-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>
+                        <path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>
+                    </svg>
+                </span>
+                <h2>News Analysis &amp; Multi-Source RAG Verification</h2>
+            </div>
+            <p class="rb-tool-desc">Paste any headline, forward, paragraph, or public article URL to cross-check across trusted newsrooms and fact-checkers.</p>
+        </div>
+    </div>
 
-<div class="card" style="margin-top: 1rem;">
+<div class="card">
     <form id="news-verify-form" method="POST" action="{{ url_for('news_analysis') }}">
         <div class="form-group">
             <label for="headline">Article Headline (Optional)</label>
@@ -78,9 +91,19 @@
     <!-- Public-Ready Structured Verification Output -->
     <div id="news-result-container" style="display: none; margin-top: 1.75rem;"></div>
 </div>
+</div>
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    const urlQuery = new URLSearchParams(window.location.search).get('q');
+    const newsInput = document.getElementById('news_text');
+    const charCounter = document.getElementById('news-char-counter');
+    if (urlQuery && newsInput) {
+        newsInput.value = urlQuery.trim();
+        if (charCounter) {
+            charCounter.textContent = `${newsInput.value.length.toLocaleString()} / 3,000 characters`;
+        }
+    }
     window.RumorBusterVerify.bindSampleClaimButtons({
         textId: 'news_text',
         headlineId: 'headline',

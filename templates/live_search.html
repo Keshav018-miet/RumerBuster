@@ -1,10 +1,22 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h2>Live Web Fact-Checker (Multi-Source RAG)</h2>
-<p class="card-desc">Instantly verify headlines, viral forwards, or public article URLs across Google News, Fact-Checkers, PIB Releases, GDELT, Wikipedia, and Gemini 2.5 Flash.</p>
+<div class="rb-tool-shell">
+    <div class="rb-tool-header">
+        <div>
+            <div class="rb-tool-title-row">
+                <span class="rb-tool-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    </svg>
+                </span>
+                <h2>Live Web Fact-Checker (Multi-Source RAG)</h2>
+            </div>
+            <p class="rb-tool-desc">Verify headlines, viral forwards, or public URLs across Google News, Fact-Checkers, PIB, GDELT, Wikipedia, and Gemini 2.5 Flash.</p>
+        </div>
+    </div>
 
-<div class="card" style="margin-top: 1rem;">
+<div class="card">
     <div class="form-group" style="margin-bottom: 0.45rem;">
         <label for="claim_text">Enter Headline, Sentence, Paragraph, or Public URL to Verify</label>
         <textarea id="claim_text" class="form-control" rows="4" maxlength="3000" placeholder="Paste any breaking headline, WhatsApp forward, or public https://... article URL..."></textarea>
@@ -61,6 +73,7 @@
 
     <!-- Public-Ready Structured Verification Output -->
     <div id="result-container" style="display: none; margin-top: 1.75rem;"></div>
+</div>
 </div>
 
 <script>

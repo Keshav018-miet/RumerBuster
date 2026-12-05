@@ -1,41 +1,42 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="dashboard-header-section" style="margin-bottom: 2rem;">
-    <div>
-        <h2 class="dashboard-heading" style="display: flex; align-items: center; gap: 0.6rem;">
-            <span>🧭</span> Origin Tracer &amp; Ground Zero Analysis
-        </h2>
-        <p class="dashboard-subheading">
-            Track down where a viral rumor, claim, or suspicious web page first originated using Wayback Machine archives, ICANN domain intelligence, and historical news indexing.
-        </p>
+<div class="rb-tool-shell is-wide">
+    <div class="rb-tool-header">
+        <div>
+            <div class="rb-tool-title-row">
+                <span class="rb-tool-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+                    </svg>
+                </span>
+                <h2>Origin Tracer &amp; Ground Zero Analysis</h2>
+            </div>
+            <p class="rb-tool-desc">Track down where a viral claim or web page first appeared using Wayback Machine CDX archives, ICANN RDAP domain age, and historical news indexing.</p>
+        </div>
     </div>
-</div>
 
-<div class="card" style="padding: 2rem; border-radius: 12px; background: var(--card-bg); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
+<div class="card">
     <div class="form-group" style="margin-bottom: 1.25rem;">
         <label for="trace_query" style="display: block; font-weight: 600; margin-bottom: 0.6rem; color: var(--text-primary); font-size: 0.95rem;">
             Enter Target URL or Viral Claim Headline
         </label>
-        <textarea id="trace_query" class="form-control" rows="3" 
-            placeholder="e.g. https://theonion.com/article... OR 'Photo shows shark swimming on flooded highway in Florida'"
-            style="width: 100%; padding: 0.85rem 1rem; border: 1px solid var(--border-color); border-radius: 8px; font-size: 0.95rem; line-height: 1.5; resize: vertical;"></textarea>
+        <textarea id="trace_query" class="form-control" rows="3" placeholder="e.g. https://theonion.com/article... OR 'Photo shows shark swimming on flooded highway in Florida'"></textarea>
     </div>
 
     <!-- Quick test pills -->
     <div style="margin-bottom: 1.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
         <span style="font-size: 0.82rem; color: var(--text-muted); font-weight: 500;">Quick Test Queries:</span>
-        <button type="button" class="sample-pill" onclick="setQuery('https://theonion.com')">🔗 theonion.com</button>
-        <button type="button" class="sample-pill" onclick="setQuery('Shark swimming on flooded highway hurricane')">🦈 Shark on highway flood</button>
-        <button type="button" class="sample-pill" onclick="setQuery('Pope Francis endorses Donald Trump')">🏛️ Pope endorses Trump</button>
-        <button type="button" class="sample-pill" onclick="setQuery('NASA confirms alien life discovered on Mars')">🛸 NASA discovers alien life</button>
+        <button type="button" class="sample-pill" onclick="setQuery('https://theonion.com')">theonion.com</button>
+        <button type="button" class="sample-pill" onclick="setQuery('Shark swimming on flooded highway hurricane')">Shark on highway flood</button>
+        <button type="button" class="sample-pill" onclick="setQuery('Pope Francis endorses Donald Trump')">Pope endorses Trump</button>
+        <button type="button" class="sample-pill" onclick="setQuery('NASA confirms alien life discovered on Mars')">NASA discovers alien life</button>
     </div>
 
-    <div style="display: flex; gap: 1rem; align-items: center;">
-        <button id="trace-btn" class="btn" style="background: var(--accent); color: #fff; padding: 0.75rem 1.75rem; border-radius: 8px; font-weight: 600; display: inline-flex; align-items: center; gap: 0.5rem; border: none; cursor: pointer; transition: all 0.2s;">
-            <span>🛰️</span> Trace Ground Zero
-        </button>
-        <span id="scan-hint" style="font-size: 0.85rem; color: var(--text-muted);">Queries Wayback Machine, ICANN RDAP &amp; News Archives legally.</span>
+    <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+        <button id="trace-btn" class="btn">Trace Ground Zero</button>
+        <span id="scan-hint" style="font-size: 0.85rem; color: var(--text-muted);">Queries Wayback Machine, ICANN RDAP &amp; News Archives.</span>
     </div>
 
     <!-- Loading State with Scanning Progress -->
@@ -149,16 +150,13 @@
         </div>
 
         <!-- Action Bar -->
-        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 1rem; border-top: 1px solid var(--border-color);">
-            <a href="{{ url_for('history') }}" class="btn btn-secondary" style="font-size: 0.88rem;">
-                🗄️ View Forensic History
-            </a>
-            <button onclick="window.print()" class="btn" style="background: var(--accent-slate); color: #fff; font-size: 0.88rem;">
-                🖨️ Export PDF Forensic Report
-            </button>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 1rem; border-top: 1px solid var(--border);">
+            <a href="{{ url_for('history') }}" class="btn btn-secondary" style="font-size: 0.88rem;">View Forensic History</a>
+            <button onclick="window.print()" class="btn" style="font-size: 0.88rem;">Export PDF Forensic Report</button>
         </div>
 
     </div>
+</div>
 </div>
 
 <style>

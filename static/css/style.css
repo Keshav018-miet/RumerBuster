@@ -446,22 +446,24 @@ header, header.rb-navbar {
 }
 
 .module-card-icon {
-    width: 54px;
-    height: 54px;
-    border-radius: 14px;
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
-    display: flex;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.55rem;
-    margin-bottom: 1.35rem;
-    transition: background-color 0.25s, transform 0.25s;
+    margin-bottom: 1.2rem;
+    transition: background-color 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
 }
 
 .module-card:hover .module-card-icon {
-    background: #F1F5F9;
-    transform: scale(1.05);
+    background: var(--accent);
+    color: #FFFFFF;
+    border-color: var(--accent);
+    transform: translateY(-1px);
 }
 
 .module-card-title {
@@ -562,37 +564,51 @@ header, header.rb-navbar {
 
 .form-control {
     width: 100%;
-    padding: 0.75rem;
-    background-color: var(--bg-color);
-    border: 1px solid var(--border-color);
+    padding: 0.78rem 0.95rem;
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border);
     color: var(--text-primary);
-    border-radius: 4px;
-    font-size: 1rem;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 0.96rem;
+    line-height: 1.5;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .form-control:focus {
     outline: none;
+    background-color: var(--surface);
     border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 textarea.form-control {
-    min-height: 150px;
+    min-height: 140px;
     resize: vertical;
 }
 
 .upload-area {
-    border: 2px dashed var(--border-color);
-    padding: 2rem;
+    border: 1.5px dashed var(--border-hover);
+    padding: 2rem 1.5rem;
     text-align: center;
-    border-radius: 8px;
-    background-color: var(--card-bg);
-    margin-bottom: 1.5rem;
-    transition: border-color 0.2s;
+    border-radius: 12px;
+    background-color: var(--surface-subtle);
+    margin-bottom: 1.25rem;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
     cursor: pointer;
 }
 
-.upload-area:hover {
+.upload-area:hover,
+.upload-area.is-dragover {
     border-color: var(--accent);
+    background-color: var(--accent-soft);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.upload-area.has-file {
+    border-style: solid;
+    border-color: var(--success);
+    background-color: var(--success-soft);
 }
 
 /* Badges */
@@ -1354,48 +1370,48 @@ input, textarea, select {
 }
 
 [data-theme="dark"] .demo-credentials-box {
-    background: #0B1120;
-    border-color: #1E293B;
+    background: var(--surface-subtle);
+    border-color: var(--border);
 }
 
 [data-theme="dark"] .demo-creds-row strong {
-    background: #1E293B;
-    color: #38BDF8;
+    background: var(--surface);
+    color: var(--accent);
 }
 
 [data-theme="dark"] .brand-pill {
-    background: rgba(56, 189, 248, 0.12);
-    color: #38BDF8;
+    background: var(--accent-soft);
+    color: var(--accent);
 }
 
 [data-theme="dark"] .btn-fill-demo {
-    border-color: #38BDF8;
-    color: #38BDF8;
+    border-color: var(--accent);
+    color: var(--accent);
 }
 
 [data-theme="dark"] .btn-fill-demo:hover {
-    background: rgba(56, 189, 248, 0.15);
+    background: var(--accent-soft);
 }
 
 [data-theme="dark"] .btn-auth-submit {
-    background: #38BDF8;
-    color: #0A0F1D;
+    background: var(--accent);
+    color: #FFFFFF;
 }
 
 [data-theme="dark"] .btn-auth-submit:hover {
-    background: #7DD3FC;
+    background: var(--accent-hover);
 }
 
 [data-theme="dark"] .sample-pill {
-    background: #162035;
-    color: #94A3B8;
-    border-color: #1E293B;
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    border-color: var(--border);
 }
 
 [data-theme="dark"] .sample-pill:hover {
-    background: #38BDF8;
-    color: #0A0F1D;
-    border-color: #38BDF8;
+    background: var(--accent);
+    color: #FFFFFF;
+    border-color: var(--accent);
 }
 
 [data-theme="dark"] th {
@@ -2354,6 +2370,413 @@ input, textarea, select {
         border: none !important;
     }
 }
+
+/* ==========================================================================
+   Unified Launch Hero, Bento Grid, Tool Shell, Tables & Auth Design System
+   ========================================================================== */
+.rb-hero {
+    text-align: center;
+    max-width: 780px;
+    margin: 0 auto 3rem;
+    padding: 2rem 0 0.5rem;
+}
+
+.rb-hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--border);
+    margin-bottom: 1.15rem;
+}
+
+.rb-hero-title {
+    font-size: clamp(2.15rem, 4.5vw, 3.25rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+    color: var(--text-primary);
+    margin-bottom: 0.85rem;
+}
+
+.rb-hero-subtitle {
+    font-size: 1.05rem;
+    line-height: 1.6;
+    color: var(--text-muted);
+    max-width: 620px;
+    margin: 0 auto 1.75rem;
+}
+
+.rb-quick-verify-form {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 0.5rem;
+    box-shadow: var(--shadow);
+    max-width: 680px;
+    margin: 0 auto 1rem;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.rb-quick-verify-form:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow);
+}
+
+.rb-quick-verify-input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.96rem;
+    padding: 0.65rem 0.85rem;
+    outline: none;
+}
+
+.rb-quick-verify-input::placeholder {
+    color: var(--text-muted);
+}
+
+.rb-hero-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-top: 0.85rem;
+}
+
+.rb-bento-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+}
+
+.rb-bento-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+    color: inherit;
+    box-shadow: var(--shadow);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    cursor: pointer;
+}
+
+.rb-bento-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lg);
+    border-color: var(--accent);
+}
+
+.rb-bento-card.is-featured {
+    grid-column: span 2;
+    background: linear-gradient(180deg, var(--surface) 0%, var(--surface-subtle) 100%);
+}
+
+.rb-bento-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.9rem;
+}
+
+.rb-bento-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.18rem 0.5rem;
+}
+
+.rb-bento-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--accent);
+    margin-top: auto;
+    padding-top: 0.85rem;
+}
+
+/* Unified Tool Page Shell */
+.rb-tool-shell {
+    max-width: 960px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+.rb-tool-shell.is-wide {
+    max-width: 1120px;
+}
+
+.rb-tool-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.rb-tool-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.35rem;
+}
+
+.rb-tool-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.rb-tool-header h2 {
+    margin: 0;
+    font-size: 1.65rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+}
+
+.rb-tool-desc {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--text-muted);
+    line-height: 1.55;
+    max-width: 68ch;
+}
+
+.rb-dropzone-icon {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 0.85rem;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rb-dropzone-filename {
+    margin-top: 0.65rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+/* Tables, Status Pills & Monospace Hash Copy */
+.rb-table-card {
+    padding: 0;
+    overflow: hidden;
+}
+
+.rb-table-card .table-container {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.rb-data-table {
+    margin-top: 0;
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.rb-data-table thead th {
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+
+.rb-data-table tbody td {
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+.rb-data-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.rb-pill-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.24rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.rb-hash-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--text-primary);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.25rem 0.55rem;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.rb-hash-copy-btn:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.rb-hash-copy-btn.is-copied {
+    border-color: var(--success);
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.rb-hash-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.rb-hash-row .hash-box {
+    flex: 1;
+    min-width: 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+}
+
+/* Minimal Glass / Elevated Auth Card */
+.rb-auth-shell {
+    max-width: 460px;
+    margin: 2rem auto;
+    width: 100%;
+}
+
+.rb-auth-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2.25rem 2rem;
+    box-shadow: var(--shadow-lg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+.rb-auth-card .auth-card-header h2 {
+    font-size: 1.55rem;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.35rem;
+}
+
+.rb-auth-card .input-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@media (max-width: 960px) {
+    .rb-bento-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .rb-bento-card.is-featured {
+        grid-column: span 2;
+    }
+}
+
+@media (max-width: 640px) {
+    .rb-quick-verify-form {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 0.5rem;
+    }
+    .rb-bento-grid {
+        grid-template-columns: 1fr;
+    }
+    .rb-bento-card.is-featured {
+        grid-column: span 1;
+    }
+    .rb-auth-card {
+        padding: 1.65rem 1.25rem;
+    }
+    .rb-data-table thead {
+        display: none;
+    }
+    .rb-data-table,
+    .rb-data-table tbody,
+    .rb-data-table tr,
+    .rb-data-table td {
+        display: block;
+        width: 100%;
+    }
+    .rb-data-table tr {
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--border);
+    }
+    .rb-data-table tbody td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.4rem 0;
+        border-bottom: none;
+        text-align: right;
+    }
+    .rb-data-table tbody td::before {
+        content: attr(data-label);
+        font-size: 0.74rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+        text-align: left;
+    }
+}
+
 
 
 

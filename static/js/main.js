@@ -58,17 +58,95 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     const fileInputs = document.querySelectorAll('input[type="file"]');
+    function updateDropzoneLabel(input, files) {
+        const label = input.nextElementSibling;
+        const zone = input.closest('.upload-area');
+        if (!label || !label.classList.contains('file-label')) return;
+
+        if (files && files.length > 0) {
+            const file = files[0];
+            const sizeKb = file.size ? ` (${(file.size / 1024).toFixed(1)} KB)` : '';
+            if (zone) zone.classList.add('has-file');
+            let fileReadout = label.querySelector('.rb-dropzone-filename');
+            if (!fileReadout) {
+                fileReadout = document.createElement('div');
+                fileReadout.className = 'rb-dropzone-filename';
+                label.appendChild(fileReadout);
+            }
+            fileReadout.textContent = files.length > 1
+                ? `${files.length} files selected`
+                : `Selected: ${file.name}${sizeKb}`;
+        } else {
+            if (zone) zone.classList.remove('has-file');
+        }
+    }
+
     fileInputs.forEach(input => {
         input.addEventListener('change', function() {
-            const label = this.nextElementSibling;
-            if (label && label.classList.contains('file-label')) {
-                if (this.files && this.files.length > 1) {
-                    label.innerHTML = (this.getAttribute('data-multiple-caption') || '').replace('{count}', this.files.length);
-                } else if (this.files && this.files[0]) {
-                    label.innerHTML = this.files[0].name;
-                }
-            }
+            updateDropzoneLabel(this, this.files);
         });
+
+        const zone = input.closest('.upload-area');
+        if (zone) {
+            ['dragenter', 'dragover'].forEach(evtName => {
+                zone.addEventListener(evtName, (evt) => {
+                    evt.preventDefault();
+                    evt.stopPropagation();
+                    zone.classList.add('is-dragover');
+                });
+            });
+            ['dragleave', 'drop'].forEach(evtName => {
+                zone.addEventListener(evtName, (evt) => {
+                    evt.preventDefault();
+                    evt.stopPropagation();
+                    zone.classList.remove('is-dragover');
+                });
+            });
+            zone.addEventListener('drop', (evt) => {
+                const droppedFiles = evt.dataTransfer && evt.dataTransfer.files;
+                if (droppedFiles && droppedFiles.length > 0) {
+                    try {
+                        input.files = droppedFiles;
+                    } catch (_) {
+                        // Fallback for restricted DataTransfer assignment
+                    }
+                    updateDropzoneLabel(input, droppedFiles);
+                }
+            });
+        }
+    });
+
+    // Click-to-copy forensic hash buttons in history and report tables
+    document.addEventListener('click', async (evt) => {
+        const copyBtn = evt.target.closest('[data-copy-hash]');
+        if (!copyBtn) return;
+        const fullHash = copyBtn.getAttribute('data-copy-hash');
+        if (!fullHash) return;
+
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(fullHash);
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = fullHash;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+            const labelEl = copyBtn.querySelector('.rb-hash-copy-label');
+            const origText = labelEl ? labelEl.textContent : copyBtn.textContent;
+            copyBtn.classList.add('is-copied');
+            if (labelEl) labelEl.textContent = 'Copied';
+            setTimeout(() => {
+                copyBtn.classList.remove('is-copied');
+                if (labelEl) labelEl.textContent = origText;
+            }, 1800);
+        } catch (err) {
+            console.error('Copy failed:', err);
+        }
     });
 });
 

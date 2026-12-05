@@ -1,85 +1,153 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="dashboard-header-section" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-    <div>
-        <h2 class="dashboard-heading">Forensic Analysis Modules</h2>
-        <p class="dashboard-subheading">Select a module to begin verifying news, claims, digital media, or rumors.</p>
+<section class="rb-hero" style="margin-bottom: 2.25rem; padding-top: 0.75rem;">
+    <div class="rb-hero-eyebrow">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+        </svg>
+        <span>Forensic Workspace</span>
     </div>
-    <div>
-        <a href="{{ url_for('overview') }}" class="btn btn-secondary" style="font-size: 0.88rem; padding: 0.5rem 1rem;">
-            ℹ️ App Overview &amp; Architecture
-        </a>
-    </div>
-</div>
+    <h1 class="rb-hero-title">Verify Before You Share</h1>
+    <p class="rb-hero-subtitle">Run multi-channel live news RAG, inspect media authenticity, and maintain verifiable chain-of-custody records.</p>
 
-<div class="dashboard-grid">
-    <!-- News Analysis -->
-    <div class="module-card" onclick="window.location='{{ url_for('news_analysis') }}'">
-        <div class="module-card-icon">📰</div>
-        <h3 class="module-card-title">News Analysis</h3>
-        <p class="module-card-desc">Analyze news articles and text statements using NLP and Machine Learning to classify potential misinformation.</p>
-        <button class="btn-module" onclick="event.stopPropagation(); window.location='{{ url_for('news_analysis') }}'">
-            Launch Classifier
-        </button>
-    </div>
+    <form class="rb-quick-verify-form" method="GET" action="{{ url_for('news_analysis') }}">
+        <input type="text" name="q" class="rb-quick-verify-input" maxlength="3000" placeholder="Paste any breaking claim, paragraph, or https:// article URL..." aria-label="Quick verify claim">
+        <button type="submit" class="btn">Verify News</button>
+    </form>
 
-    <!-- Live Web Search (RAG) -->
-    <div class="module-card" onclick="window.location='{{ url_for('live_fact_check_ui') }}'">
-        <div class="module-card-icon">🌐</div>
-        <h3 class="module-card-title">Live Web Search (RAG)</h3>
-        <p class="module-card-desc">Instantly cross-check breaking news and viral claims against real-time verified web sources using Gemini AI.</p>
-        <button class="btn-module" onclick="event.stopPropagation(); window.location='{{ url_for('live_fact_check_ui') }}'">
-            Live Search
-        </button>
+    <div class="rb-hero-actions">
+        <a href="{{ url_for('news_analysis') }}" class="btn">Open News Verifier</a>
+        <a href="{{ url_for('overview') }}" class="btn btn-secondary">Architecture Overview</a>
     </div>
+</section>
 
-    <!-- Origin Tracer (Ground Zero) -->
-    <div class="module-card" onclick="window.location='{{ url_for('origin_trace_ui') }}'">
-        <div class="module-card-icon">🧭</div>
-        <h3 class="module-card-title">Origin Tracer</h3>
-        <p class="module-card-desc">Find Ground Zero: Discover where a rumor, claim, or URL first originated, its earliest Wayback archive, domain age, and audit history.</p>
-        <button class="btn-module" onclick="event.stopPropagation(); window.location='{{ url_for('origin_trace_ui') }}'">
-            Trace Origin
+<div class="rb-bento-grid">
+    <!-- News Analysis (Featured) -->
+    <div class="rb-bento-card is-featured" onclick="window.location='{{ url_for('news_analysis') }}'">
+        <div class="rb-bento-meta">
+            <div class="module-card-icon" style="margin-bottom: 0;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>
+                    <path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>
+                </svg>
+            </div>
+            <span class="rb-bento-tag">LIVE NEWS RAG</span>
+        </div>
+        <h3 class="module-card-title">Live News RAG &amp; Claim Verifier</h3>
+        <p class="module-card-desc">Verify headlines, viral forwards, and article links across Google News RSS, fact-checkers, PIB, GDELT, and Gemini RAG.</p>
+        <button type="button" class="btn-module" onclick="event.stopPropagation(); window.location='{{ url_for('news_analysis') }}'">
+            Launch News Verifier
         </button>
     </div>
 
     <!-- Image Analysis -->
-    <div class="module-card" onclick="window.location='{{ url_for('image_analysis') }}'">
-        <div class="module-card-icon">🖼️</div>
-        <h3 class="module-card-title">Image Analysis</h3>
-        <p class="module-card-desc">Analyze images for manipulation, verify EXIF metadata, and detect deepfake artifacts with neural forensics.</p>
-        <button class="btn-module" onclick="event.stopPropagation(); window.location='{{ url_for('image_analysis') }}'">
+    <div class="rb-bento-card" onclick="window.location='{{ url_for('image_analysis') }}'">
+        <div class="rb-bento-meta">
+            <div class="module-card-icon" style="margin-bottom: 0;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                    <circle cx="8.5" cy="8.5" r="1.5"/>
+                    <polyline points="21 15 16 10 5 21"/>
+                </svg>
+            </div>
+            <span class="rb-bento-tag">DEEPFAKE / EXIF</span>
+        </div>
+        <h3 class="module-card-title">Deepfake &amp; Image Forensics</h3>
+        <p class="module-card-desc">Inspect uploaded images for manipulation artifacts, EXIF camera metadata, and perceptual hashes.</p>
+        <button type="button" class="btn-module" onclick="event.stopPropagation(); window.location='{{ url_for('image_analysis') }}'">
             Analyze Image
         </button>
     </div>
 
     <!-- Video Analysis -->
-    <div class="module-card" onclick="window.location='{{ url_for('video_analysis') }}'">
-        <div class="module-card-icon">🎬</div>
+    <div class="rb-bento-card" onclick="window.location='{{ url_for('video_analysis') }}'">
+        <div class="rb-bento-meta">
+            <div class="module-card-icon" style="margin-bottom: 0;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="2" y="4" width="15" height="16" rx="2"/>
+                    <path d="m17 8 5-3v14l-5-3z"/>
+                </svg>
+            </div>
+            <span class="rb-bento-tag">FRAME ANALYSIS</span>
+        </div>
         <h3 class="module-card-title">Video Analysis</h3>
-        <p class="module-card-desc">Analyze video frames for deepfake characteristics and verify temporal consistency and structural integrity.</p>
-        <button class="btn-module" onclick="event.stopPropagation(); window.location='{{ url_for('video_analysis') }}'">
+        <p class="module-card-desc">Examine video keyframes for synthetic deepfake markers, temporal consistency, and structural integrity.</p>
+        <button type="button" class="btn-module" onclick="event.stopPropagation(); window.location='{{ url_for('video_analysis') }}'">
             Analyze Video
         </button>
     </div>
 
+    <!-- Origin Tracer -->
+    <div class="rb-bento-card" onclick="window.location='{{ url_for('origin_trace_ui') }}'">
+        <div class="rb-bento-meta">
+            <div class="module-card-icon" style="margin-bottom: 0;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"/>
+                    <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+                </svg>
+            </div>
+            <span class="rb-bento-tag">CDX / RDAP</span>
+        </div>
+        <h3 class="module-card-title">Origin Tracer</h3>
+        <p class="module-card-desc">Trace Ground Zero provenance via Wayback Machine archives, ICANN domain age, and historical timelines.</p>
+        <button type="button" class="btn-module" onclick="event.stopPropagation(); window.location='{{ url_for('origin_trace_ui') }}'">
+            Trace Origin
+        </button>
+    </div>
+
     <!-- File Integrity -->
-    <div class="module-card" onclick="window.location='{{ url_for('file_integrity') }}'">
-        <div class="module-card-icon">🔒</div>
-        <h3 class="module-card-title">File Integrity</h3>
-        <p class="module-card-desc">Generate and compare SHA-256 and perceptual hashes of files to verify original contents remain unaltered.</p>
-        <button class="btn-module" onclick="event.stopPropagation(); window.location='{{ url_for('file_integrity') }}'">
+    <div class="rb-bento-card" onclick="window.location='{{ url_for('file_integrity') }}'">
+        <div class="rb-bento-meta">
+            <div class="module-card-icon" style="margin-bottom: 0;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+            </div>
+            <span class="rb-bento-tag">SHA-256</span>
+        </div>
+        <h3 class="module-card-title">File Integrity Check</h3>
+        <p class="module-card-desc">Generate and compare SHA-256 digests of files to confirm original media remains untampered.</p>
+        <button type="button" class="btn-module" onclick="event.stopPropagation(); window.location='{{ url_for('file_integrity') }}'">
             Verify Integrity
         </button>
     </div>
-    
+
+    <!-- Live Web Search -->
+    <div class="rb-bento-card" onclick="window.location='{{ url_for('live_fact_check_ui') }}'">
+        <div class="rb-bento-meta">
+            <div class="module-card-icon" style="margin-bottom: 0;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"/>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+            </div>
+            <span class="rb-bento-tag">FAST CHECK</span>
+        </div>
+        <h3 class="module-card-title">Live Web Fact-Checker</h3>
+        <p class="module-card-desc">Run rapid single-field claim lookup across live news feeds and official press releases.</p>
+        <button type="button" class="btn-module" onclick="event.stopPropagation(); window.location='{{ url_for('live_fact_check_ui') }}'">
+            Live Search
+        </button>
+    </div>
+
     <!-- Forensic History -->
-    <div class="module-card" onclick="window.location='{{ url_for('history') }}'">
-        <div class="module-card-icon">🗄️</div>
+    <div class="rb-bento-card" onclick="window.location='{{ url_for('history') }}'">
+        <div class="rb-bento-meta">
+            <div class="module-card-icon" style="margin-bottom: 0;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                    <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
+                    <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+                </svg>
+            </div>
+            <span class="rb-bento-tag">AUDIT LOG</span>
+        </div>
         <h3 class="module-card-title">Forensic History</h3>
-        <p class="module-card-desc">View the chain of custody and verifiable audit records for all previously analyzed media and claims.</p>
-        <button class="btn-module" onclick="event.stopPropagation(); window.location='{{ url_for('history') }}'">
+        <p class="module-card-desc">Inspect verifiable chain-of-custody logs, SHA-256 digests, and printable reports for all past checks.</p>
+        <button type="button" class="btn-module" onclick="event.stopPropagation(); window.location='{{ url_for('history') }}'">
             View Records
         </button>
     </div>

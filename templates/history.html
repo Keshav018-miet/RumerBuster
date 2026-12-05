@@ -1,48 +1,86 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h2>Forensic History</h2>
-<p class="card-desc">Review the chain of custody for all previous analyses.</p>
-
-<div class="card table-container" style="margin-top: 1rem;">
-    {% if records %}
-    <table>
-        <thead>
-            <tr>
-                <th>Timestamp</th>
-                <th>Analysis Type</th>
-                <th>Input Name</th>
-                <th>Result</th>
-                <th>Action</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for record in records %}
-            <tr>
-                <td>{{ record.timestamp }}</td>
-                <td><span class="badge badge-info">{{ record.analysis_type }}</span></td>
-                <td>{{ record.input_name[:30] }}{% if record.input_name|length > 30 %}...{% endif %}</td>
-                <td>
-                    {% if 'Real' in record.result or 'Match' in record.result %}
-                        <span class="badge badge-success">{{ record.result }}</span>
-                    {% elif 'Fake' in record.result or 'Manipulated' in record.result or 'Mismatch' in record.result %}
-                        <span class="badge badge-danger">{{ record.result }}</span>
-                    {% else %}
-                        <span class="badge badge-warning">{{ record.result }}</span>
-                    {% endif %}
-                </td>
-                <td>
-                    <a href="{{ url_for('report', record_id=record.record_id) }}" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;">View Report</a>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    {% else %}
-    <div style="text-align: center; padding: 2rem; color: var(--text-secondary);">
-        <p>No forensic records found.</p>
-        <a href="{{ url_for('dashboard') }}" class="btn" style="margin-top: 1rem;">Start Analysis</a>
+<div class="rb-tool-shell is-wide">
+    <div class="rb-tool-header">
+        <div>
+            <div class="rb-tool-title-row">
+                <span class="rb-tool-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                        <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
+                        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+                    </svg>
+                </span>
+                <h2>Forensic History &amp; Audit Chain</h2>
+            </div>
+            <p class="rb-tool-desc">Inspect verifiable chain-of-custody records, timestamps, SHA-256 digests, and verdicts for all previous analyses.</p>
+        </div>
+        <a href="{{ url_for('news_analysis') }}" class="btn">New Verification</a>
     </div>
-    {% endif %}
+
+    <div class="card rb-table-card">
+        {% if records %}
+        <div class="table-container">
+            <table class="rb-data-table">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Module</th>
+                        <th>Input Name</th>
+                        <th>SHA-256 Digest</th>
+                        <th>Verdict</th>
+                        <th>Report</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in records %}
+                    <tr>
+                        <td data-label="Timestamp" style="font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--text-muted); white-space: nowrap;">
+                            {{ record.timestamp }}
+                        </td>
+                        <td data-label="Module">
+                            <span class="rb-pill-badge badge-info">{{ record.analysis_type }}</span>
+                        </td>
+                        <td data-label="Input Name" title="{{ record.input_name }}">
+                            {{ record.input_name[:36] }}{% if record.input_name|length > 36 %}...{% endif %}
+                        </td>
+                        <td data-label="SHA-256 Digest">
+                            {% if record.sha256_hash %}
+                            <button type="button" class="rb-hash-copy-btn" data-copy-hash="{{ record.sha256_hash }}" title="Copy full SHA-256 hash: {{ record.sha256_hash }}">
+                                <span class="rb-hash-copy-label">{{ record.sha256_hash[:12] }}...</span>
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                                </svg>
+                            </button>
+                            {% else %}
+                            <span style="color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;">&mdash;</span>
+                            {% endif %}
+                        </td>
+                        <td data-label="Verdict">
+                            {% if 'Real' in record.result or 'Match' in record.result or 'Verified' in record.result %}
+                                <span class="rb-pill-badge badge-success">{{ record.result }}</span>
+                            {% elif 'Fake' in record.result or 'Manipulated' in record.result or 'Mismatch' in record.result or 'Misleading' in record.result %}
+                                <span class="rb-pill-badge badge-danger">{{ record.result }}</span>
+                            {% else %}
+                                <span class="rb-pill-badge badge-warning">{{ record.result }}</span>
+                            {% endif %}
+                        </td>
+                        <td data-label="Report">
+                            <a href="{{ url_for('report', record_id=record.record_id) }}" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.82rem;">View Report</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 3rem 1.5rem; color: var(--text-muted);">
+            <p style="margin-bottom: 1rem;">No forensic records logged yet.</p>
+            <a href="{{ url_for('dashboard') }}" class="btn">Start Verification</a>
+        </div>
+        {% endif %}
+    </div>
 </div>
 {% endblock %}

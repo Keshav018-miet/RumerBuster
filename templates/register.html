@@ -1,38 +1,84 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div style="max-width: 480px; margin: 2rem auto;">
-    <div class="card" style="padding: 2rem; border-top: 4px solid var(--success);">
-        <h2 style="text-align: center; margin-bottom: 0.5rem;">📝 Create Account</h2>
-        <p class="card-desc" style="text-align: center; margin-bottom: 1.5rem;">Register to access forensic verification capabilities.</p>
-        
+<div class="rb-auth-shell">
+    <div class="rb-auth-card">
+        <div class="auth-card-header">
+            <div class="brand-pill" style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                    <circle cx="8.5" cy="7" r="4"/>
+                    <line x1="20" y1="8" x2="20" y2="14"/>
+                    <line x1="23" y1="11" x2="17" y2="11"/>
+                </svg>
+                <span>CREATE INVESTIGATOR ACCOUNT</span>
+            </div>
+            <h2>Register Account</h2>
+            <p class="card-desc">Register to save audit trails, run media forensics, and export verified reports.</p>
+        </div>
+
         <form method="POST" action="{{ url_for('register') }}">
             <div class="form-group">
                 <label for="username">Username</label>
-                <input type="text" id="username" name="username" class="form-control" required placeholder="Choose a unique username">
+                <div class="input-with-icon">
+                    <span class="input-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                            <circle cx="12" cy="7" r="4"/>
+                        </svg>
+                    </span>
+                    <input type="text" id="username" name="username" class="form-control" required placeholder="Choose a unique username" autocomplete="username">
+                </div>
             </div>
 
             <div class="form-group">
                 <label for="email">Email Address</label>
-                <input type="email" id="email" name="email" class="form-control" required placeholder="e.g. investigator@agency.org">
+                <div class="input-with-icon">
+                    <span class="input-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                            <polyline points="22,6 12,13 2,6"/>
+                        </svg>
+                    </span>
+                    <input type="email" id="email" name="email" class="form-control" required placeholder="e.g. investigator@agency.org" autocomplete="email">
+                </div>
             </div>
-            
+
             <div class="form-group">
                 <label for="password">Password</label>
-                <input type="password" id="password" name="password" class="form-control" required placeholder="Create a strong password">
+                <div class="input-with-icon">
+                    <span class="input-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                        </svg>
+                    </span>
+                    <input type="password" id="password" name="password" class="form-control" required placeholder="Create a strong password" autocomplete="new-password">
+                </div>
             </div>
 
             <div class="form-group">
                 <label for="confirm_password">Confirm Password</label>
-                <input type="password" id="confirm_password" name="confirm_password" class="form-control" required placeholder="Re-enter password">
+                <div class="input-with-icon">
+                    <span class="input-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                            <path d="m9 12 2 2 4-4"/>
+                        </svg>
+                    </span>
+                    <input type="password" id="confirm_password" name="confirm_password" class="form-control" required placeholder="Re-enter password" autocomplete="new-password">
+                </div>
             </div>
-            
-            <button type="submit" class="btn" style="width: 100%; margin-top: 1rem;">Register Account</button>
+
+            <button type="submit" class="btn btn-auth-submit">
+                <span>Register Account</span>
+                <span aria-hidden="true">&rarr;</span>
+            </button>
         </form>
-        
-        <p style="text-align: center; margin-top: 1.5rem; font-size: 0.9rem; color: var(--text-secondary);">
-            Already registered? <a href="{{ url_for('login') }}" style="color: var(--accent); font-weight: bold;">Sign In here</a>
-        </p>
+
+        <div class="auth-footer-prompt">
+            <p>Already registered? <a href="{{ url_for('login') }}">Sign In here</a></p>
+        </div>
     </div>
 </div>
 {% endblock %}

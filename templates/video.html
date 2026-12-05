@@ -1,23 +1,43 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h2>Video Analysis Module</h2>
-<p class="card-desc">Upload a video (MP4, AVI, MOV) for hash verification, frame extraction, and manipulation analysis.</p>
-
-<div class="card" style="margin-top: 1rem;">
-    <form method="POST" action="{{ url_for('video_analysis') }}" enctype="multipart/form-data">
-        <div class="form-group">
-            <div class="upload-area">
-                <input type="file" name="file" id="file" class="form-control" accept=".mp4,.avi,.mov" style="display:none;" required>
-                <label for="file" class="file-label" style="cursor:pointer; display:block; padding: 2rem;">
-                    <div style="font-size: 3rem; margin-bottom: 1rem; color:var(--accent);">🎥</div>
-                    <strong>Click to browse</strong> or drag and drop<br>
-                    <span style="font-size: 0.9rem; color: var(--text-secondary);">MP4, AVI, MOV (Max 50MB)</span>
-                </label>
+<div class="rb-tool-shell">
+    <div class="rb-tool-header">
+        <div>
+            <div class="rb-tool-title-row">
+                <span class="rb-tool-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="4" width="15" height="16" rx="2"/>
+                        <path d="m17 8 5-3v14l-5-3z"/>
+                    </svg>
+                </span>
+                <h2>Video Forensics &amp; Deepfake Analysis</h2>
             </div>
+            <p class="rb-tool-desc">Upload a video clip for SHA-256 verification, keyframe sampling, and deepfake manipulation analysis.</p>
         </div>
-        
-        <button type="submit" class="btn">Analyze Video</button>
-    </form>
+    </div>
+
+    <div class="card">
+        <form method="POST" action="{{ url_for('video_analysis') }}" enctype="multipart/form-data">
+            <div class="form-group">
+                <div class="upload-area">
+                    <input type="file" name="file" id="file" class="form-control" accept=".mp4,.avi,.mov" style="display:none;" required>
+                    <label for="file" class="file-label" style="cursor:pointer; display:block; padding: 0.75rem;">
+                        <div class="rb-dropzone-icon" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="17 8 12 3 7 8"/>
+                                <line x1="12" y1="3" x2="12" y2="15"/>
+                            </svg>
+                        </div>
+                        <strong>Click to browse</strong> or drag and drop a video file<br>
+                        <span style="font-size: 0.86rem; color: var(--text-muted);">Supported formats: MP4, AVI, MOV (Max 50MB)</span>
+                    </label>
+                </div>
+            </div>
+
+            <button type="submit" class="btn">Analyze Video</button>
+        </form>
+    </div>
 </div>
 {% endblock %}

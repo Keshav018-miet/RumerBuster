@@ -1,32 +1,56 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<h2>File Integrity Check</h2>
-<p class="card-desc">Compare two files using cryptographic hashing (SHA-256) to verify integrity.</p>
-
-<div class="card" style="margin-top: 1rem;">
-    <form method="POST" action="{{ url_for('file_integrity') }}" enctype="multipart/form-data">
-        <div class="dashboard-grid" style="margin-top:0;">
-            <div class="upload-area">
-                <input type="file" name="file_a" id="file_a" class="form-control" style="display:none;" required>
-                <label for="file_a" class="file-label" style="cursor:pointer; display:block; padding: 1rem;">
-                    <div style="font-size: 2rem; margin-bottom: 0.5rem; color:var(--accent);">📄</div>
-                    <strong>File A (Reference)</strong><br>
-                    <span style="font-size: 0.9rem; color: var(--text-secondary);">Select the original file</span>
-                </label>
+<div class="rb-tool-shell">
+    <div class="rb-tool-header">
+        <div>
+            <div class="rb-tool-title-row">
+                <span class="rb-tool-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                    </svg>
+                </span>
+                <h2>File Integrity Check</h2>
             </div>
-            
-            <div class="upload-area">
-                <input type="file" name="file_b" id="file_b" class="form-control" style="display:none;">
-                <label for="file_b" class="file-label" style="cursor:pointer; display:block; padding: 1rem;">
-                    <div style="font-size: 2rem; margin-bottom: 0.5rem; color:var(--accent);">📄</div>
-                    <strong>File B (Optional)</strong><br>
-                    <span style="font-size: 0.9rem; color: var(--text-secondary);">Select file to compare</span>
-                </label>
-            </div>
+            <p class="rb-tool-desc">Compute and compare SHA-256 cryptographic hashes across files to detect tampering or alteration.</p>
         </div>
-        
-        <button type="submit" class="btn" style="width: 100%; margin-top:1rem;">Verify Integrity</button>
-    </form>
+    </div>
+
+    <div class="card">
+        <form method="POST" action="{{ url_for('file_integrity') }}" enctype="multipart/form-data">
+            <div class="dashboard-grid" style="margin-top:0; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem;">
+                <div class="upload-area" style="margin-bottom: 0;">
+                    <input type="file" name="file_a" id="file_a" class="form-control" style="display:none;" required>
+                    <label for="file_a" class="file-label" style="cursor:pointer; display:block; padding: 0.5rem;">
+                        <div class="rb-dropzone-icon" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                            </svg>
+                        </div>
+                        <strong>File A (Reference)</strong><br>
+                        <span style="font-size: 0.85rem; color: var(--text-muted);">Drag &amp; drop or browse original file</span>
+                    </label>
+                </div>
+
+                <div class="upload-area" style="margin-bottom: 0;">
+                    <input type="file" name="file_b" id="file_b" class="form-control" style="display:none;">
+                    <label for="file_b" class="file-label" style="cursor:pointer; display:block; padding: 0.5rem;">
+                        <div class="rb-dropzone-icon" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                            </svg>
+                        </div>
+                        <strong>File B (Comparison, Optional)</strong><br>
+                        <span style="font-size: 0.85rem; color: var(--text-muted);">Drag &amp; drop or browse suspect file</span>
+                    </label>
+                </div>
+            </div>
+
+            <button type="submit" class="btn" style="width: 100%; margin-top: 1.5rem;">Verify Integrity</button>
+        </form>
+    </div>
 </div>
 {% endblock %}

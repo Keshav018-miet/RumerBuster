@@ -1,154 +1,69 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="auth-split-wrapper">
-    <!-- Visual Showcase Carousel (Left Column) -->
-    <div class="auth-visual-showcase" id="authCarousel">
-        <div class="carousel-container">
-            <!-- Slide 1: Propaganda & Manipulation Editorial Collage -->
-            <div class="carousel-slide active" data-slide="0">
-                <div class="slide-image-wrapper">
-                    <img src="{{ url_for('static', filename='img/propaganda_collage.png') }}" 
-                         alt="Digital media censorship, propaganda, and fake news surreal collage" 
-                         loading="eager" class="slide-img collage-fit">
-                    <div class="slide-overlay-gradient"></div>
-                </div>
-                <div class="slide-caption">
-                    <span class="slide-badge">⚡ FORENSIC INTELLIGENCE</span>
-                    <h3>Detect Digital Manipulation</h3>
-                    <p>Unmask altered media, coordinated propaganda, and fabricated narratives with multi-source AI verification.</p>
-                </div>
+<div class="rb-auth-shell">
+    <div class="rb-auth-card">
+        <div class="auth-card-header">
+            <div class="brand-pill" style="display: inline-flex; align-items: center; gap: 0.4rem;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <path d="m9 12 2 2 4-4"/>
+                </svg>
+                <span>VERIFICATION PORTAL</span>
             </div>
-
-            <!-- Slide 2: Real-World Research & Statistics -->
-            <div class="carousel-slide" data-slide="1">
-                <div class="slide-image-wrapper">
-                    <img src="{{ url_for('static', filename='img/misinfo_impact.png') }}" 
-                         alt="Infographic showing fake news and election deepfake statistics in India" 
-                         loading="lazy" class="slide-img contain-fit">
-                    <div class="slide-overlay-gradient"></div>
-                </div>
-                <div class="slide-caption">
-                    <span class="slide-badge">📊 RESEARCH DATA</span>
-                    <h3>The Rising Threat of Deepfakes</h3>
-                    <p>Over 75% of online voters encounter AI-generated deepfakes. RumorBuster delivers instant fact verification.</p>
-                </div>
-            </div>
-
-            <!-- Slide 3: Viral Information Network -->
-            <div class="carousel-slide" data-slide="2">
-                <div class="slide-image-wrapper">
-                    <img src="{{ url_for('static', filename='img/rumor_network.png') }}" 
-                         alt="Connected wooden figurines representing viral social networks and information sharing" 
-                         loading="lazy" class="slide-img">
-                    <div class="slide-overlay-gradient"></div>
-                </div>
-                <div class="slide-caption">
-                    <span class="slide-badge">🌐 VIRAL DEFENSE</span>
-                    <h3>Break The Chain of Misinformation</h3>
-                    <p>Stop unverified claims in their tracks. Verify files, videos, and articles before sharing.</p>
-                </div>
-            </div>
-
-            <!-- Carousel Slide Indicators -->
-            <div class="carousel-indicators">
-                <button type="button" class="indicator-dot active" aria-label="Go to Slide 1" onclick="setSlide(0)"></button>
-                <button type="button" class="indicator-dot" aria-label="Go to Slide 2" onclick="setSlide(1)"></button>
-                <button type="button" class="indicator-dot" aria-label="Go to Slide 3" onclick="setSlide(2)"></button>
-            </div>
+            <h2>Sign In to RumorBuster</h2>
+            <p class="card-desc">Access live multi-source news verification, deepfake inspection, and forensic history.</p>
         </div>
-    </div>
 
-    <!-- Login Authentication Card (Right Column) -->
-    <div class="auth-form-column">
-        <div class="auth-card">
-            <div class="auth-card-header">
-                <div class="brand-pill">🛡️ SECURE VERIFICATION PORTAL</div>
-                <h2>RumorBuster Login</h2>
-                <p class="card-desc">Sign in to access forensic analysis, deepfake inspection, and real-time fact-checking tools.</p>
+        <form method="POST" action="{{ url_for('login') }}">
+            <div class="form-group">
+                <label for="username">Username</label>
+                <div class="input-with-icon">
+                    <span class="input-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                            <circle cx="12" cy="7" r="4"/>
+                        </svg>
+                    </span>
+                    <input type="text" id="username" name="username" class="form-control" required placeholder="Enter your username" autocomplete="username">
+                </div>
             </div>
 
-            <form method="POST" action="{{ url_for('login') }}">
-                <div class="form-group">
-                    <label for="username">Username</label>
-                    <div class="input-with-icon">
-                        <span class="input-icon">👤</span>
-                        <input type="text" id="username" name="username" class="form-control" required placeholder="Enter your username" autocomplete="username">
-                    </div>
+            <div class="form-group" style="margin-top: 1rem;">
+                <label for="password">Password</label>
+                <div class="input-with-icon">
+                    <span class="input-icon" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                        </svg>
+                    </span>
+                    <input type="password" id="password" name="password" class="form-control" required placeholder="Enter your password" autocomplete="current-password">
                 </div>
-
-                <div class="form-group" style="margin-top: 1rem;">
-                    <label for="password">Password</label>
-                    <div class="input-with-icon">
-                        <span class="input-icon">🔒</span>
-                        <input type="password" id="password" name="password" class="form-control" required placeholder="Enter your password" autocomplete="current-password">
-                    </div>
-                </div>
-
-                <button type="submit" class="btn btn-auth-submit">
-                    <span>Sign In to Dashboard</span>
-                    <span style="font-size: 1.1rem; line-height: 1;">→</span>
-                </button>
-            </form>
-
-            <div class="demo-credentials-box">
-                <div class="demo-badge">⚡ Quick Demo Credentials</div>
-                <div class="demo-creds-row">
-                    <span>Username: <strong>admin</strong></span>
-                    <span>Password: <strong>admin123</strong></span>
-                </div>
-                <button type="button" class="btn-fill-demo" onclick="fillDemoCreds()">✨ Auto-fill Demo Login</button>
             </div>
 
-            <div class="auth-footer-prompt">
-                <p>Don't have an account yet? <a href="{{ url_for('register') }}">Create an account</a></p>
+            <button type="submit" class="btn btn-auth-submit">
+                <span>Sign In to Dashboard</span>
+                <span aria-hidden="true">&rarr;</span>
+            </button>
+        </form>
+
+        <div class="demo-credentials-box">
+            <div class="demo-badge">Quick Demo Credentials</div>
+            <div class="demo-creds-row">
+                <span>Username: <strong>admin</strong></span>
+                <span>Password: <strong>admin123</strong></span>
             </div>
+            <button type="button" class="btn-fill-demo" onclick="fillDemoCreds()">Auto-fill Demo Login</button>
+        </div>
+
+        <div class="auth-footer-prompt">
+            <p>Don't have an account yet? <a href="{{ url_for('register') }}">Create an account</a></p>
         </div>
     </div>
 </div>
 
 <script>
-    let currentSlide = 0;
-    const slides = document.querySelectorAll('.carousel-slide');
-    const dots = document.querySelectorAll('.indicator-dot');
-    let autoPlayTimer = null;
-
-    function setSlide(index) {
-        if (!slides.length) return;
-        currentSlide = (index + slides.length) % slides.length;
-        
-        slides.forEach((slide, i) => {
-            slide.classList.toggle('active', i === currentSlide);
-        });
-
-        dots.forEach((dot, i) => {
-            dot.classList.toggle('active', i === currentSlide);
-        });
-
-        resetAutoPlay();
-    }
-
-    function nextSlide() {
-        setSlide(currentSlide + 1);
-    }
-
-    function startAutoPlay() {
-        stopAutoPlay();
-        autoPlayTimer = setInterval(nextSlide, 5000);
-    }
-
-    function stopAutoPlay() {
-        if (autoPlayTimer) {
-            clearInterval(autoPlayTimer);
-            autoPlayTimer = null;
-        }
-    }
-
-    function resetAutoPlay() {
-        stopAutoPlay();
-        startAutoPlay();
-    }
-
     function fillDemoCreds() {
         const uInput = document.getElementById('username');
         const pInput = document.getElementById('password');
@@ -158,15 +73,5 @@
             uInput.focus();
         }
     }
-
-    document.addEventListener('DOMContentLoaded', () => {
-        startAutoPlay();
-
-        const carousel = document.getElementById('authCarousel');
-        if (carousel) {
-            carousel.addEventListener('mouseenter', stopAutoPlay);
-            carousel.addEventListener('mouseleave', startAutoPlay);
-        }
-    });
 </script>
 {% endblock %}
