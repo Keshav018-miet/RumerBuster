@@ -173,6 +173,142 @@ window.RumorBusterVerify = (function() {
         errBox.style.display = 'none';
     }
 
+    function showToast(message) {
+        let toast = document.getElementById('rb-copy-toast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'rb-copy-toast';
+            toast.className = 'rb-toast';
+            toast.setAttribute('role', 'status');
+            toast.setAttribute('aria-live', 'polite');
+            document.body.appendChild(toast);
+        }
+        toast.innerHTML = `<span style="color:#34d399;">✓</span><span>${escapeHtml(message)}</span>`;
+        requestAnimationFrame(() => { toast.classList.add('is-visible'); });
+        clearTimeout(toast._hideTimer);
+        toast._hideTimer = setTimeout(() => {
+            toast.classList.remove('is-visible');
+        }, 2600);
+    }
+
+    function copyTextToClipboard(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        }
+        return fallbackCopy(text);
+    }
+
+    function fallbackCopy(text) {
+        return new Promise((resolve, reject) => {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                if (ok) resolve();
+                else reject(new Error('Copy command failed'));
+            } catch (e) {
+                reject(e);
+            }
+        });
+    }
+
+    function buildCounterRumorMessage(data, rawList) {
+        const verdict = data.verdict || data.verification_status || 'Unverified / Insufficient Evidence';
+        const conf = Math.max(0, Math.min(100, Math.round(Number(data.confidence ?? data.confidence_score ?? 0))));
+        const fullSummary = (data.summary || data.reasoning || '').trim();
+        const firstSentenceMatch = fullSummary.match(/^[^.!?]+[.!?]/);
+        const oneSentenceSummary = firstSentenceMatch ? firstSentenceMatch[0].trim() : fullSummary.slice(0, 180);
+
+        // Pick top 2 verified source links (prioritizing Official / Fact-Check & Trusted News)
+        const ranked = [...rawList].sort((a, b) => {
+            const rankTier = t => (t === 'Official / Fact-Check' ? 3 : (t === 'Trusted News' ? 2 : 1));
+            return rankTier(b.source_tier) - rankTier(a.source_tier);
+        });
+        const topTwo = [];
+        for (const item of ranked) {
+            const href = safeHttpUrl(item.url);
+            if (href !== '#' && !topTwo.some(x => x.href === href)) {
+                topTwo.push({ publisher: item.publisher || item.source || 'Source', href });
+            }
+            if (topTwo.length === 2) break;
+        }
+
+        const vLow = verdict.toLowerCase();
+        const badge = (vLow.includes('fake') || vLow.includes('misleading') || vLow.includes('false'))
+            ? '🛑 FACT-CHECK ALERT'
+            : ((vLow.includes('real') || vLow.includes('verified') || vLow.includes('true')) ? '✅ VERIFIED INFO' : '⚠️ UNVERIFIED CLAIM');
+
+        const ts = data.verified_at_ist || data.verified_at_utc || new Date().toISOString();
+        const lines = [
+            `${badge}: ${verdict} (${conf}% confidence)`,
+            oneSentenceSummary,
+        ];
+        if (topTwo.length > 0) {
+            lines.push('Sources:');
+            topTwo.forEach((s, idx) => {
+                lines.push(`${idx + 1}. ${s.publisher}: ${s.href}`);
+            });
+        }
+        lines.push(`Checked: ${ts}`);
+        lines.push('Verified via RumorBuster (https://rumer-buster.vercel.app/)');
+        return lines.filter(Boolean).join('\n');
+    }
+
+    async function verifyFetchJson(url, options) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 15000);
+        try {
+            const resp = await fetch(url, { ...options, signal: controller.signal });
+            const ctype = (resp.headers.get('content-type') || '').toLowerCase();
+            let payload = null;
+            if (ctype.includes('application/json')) {
+                payload = await resp.json();
+            } else {
+                const rawTxt = await resp.text();
+                try {
+                    payload = JSON.parse(rawTxt);
+                } catch (_parseErr) {
+                    return {
+                        ok: false,
+                        status: resp.status,
+                        error: resp.status === 429
+                            ? 'Rate limit reached. Please wait a few minutes before verifying again.'
+                            : 'Verification service returned an unexpected response or gateway timeout. Please retry shortly.'
+                    };
+                }
+            }
+            if (!resp.ok || (payload && payload.error)) {
+                return {
+                    ok: false,
+                    status: resp.status,
+                    error: (payload && payload.error) || 'Verification could not be completed. Please try again.'
+                };
+            }
+            return { ok: true, status: resp.status, data: payload };
+        } catch (err) {
+            if (err && err.name === 'AbortError') {
+                return {
+                    ok: false,
+                    status: 408,
+                    error: 'Slow network detected — verification timed out after 15 seconds. Please check your connection and retry.'
+                };
+            }
+            return {
+                ok: false,
+                status: 0,
+                error: 'Network connection error while contacting RumorBuster. Please check your internet connection and retry.'
+            };
+        } finally {
+            clearTimeout(timeoutId);
+        }
+    }
+
     function tierBadgeClass(tier) {
         if (tier === 'Official / Fact-Check') return 'rb-tier-official';
         if (tier === 'Trusted News') return 'rb-tier-trusted';
@@ -362,6 +498,13 @@ window.RumorBusterVerify = (function() {
 
                 <p class="rb-verdict-summary">${escapeHtml(summary)}</p>
 
+                <div class="rb-hero-actions">
+                    <button type="button" class="rb-copy-reply-btn" id="${escapeHtml(containerId)}-copy-reply-btn">
+                        <span>📋</span> Copy Counter-Rumor Reply
+                    </button>
+                    <span style="font-size:0.78rem; color:var(--text-muted);">Ready to share on WhatsApp, X, or Telegram</span>
+                </div>
+
                 ${(data.whats_true || data.whats_false_or_missing) ? `
                     <div class="rb-split-summary">
                         <div class="rb-split-col is-verified-col">
@@ -459,15 +602,116 @@ window.RumorBusterVerify = (function() {
             `;
         }
 
-        const reportHref = safeHttpUrl(data.report_url || (data.record_id ? `/report/${data.record_id}` : '#'));
+        // 4. COLLAPSIBLE "HOW RUMORBUSTER VERIFIED THIS" TRANSPARENCY DRAWER
+        const engineLabel = isOffline
+            ? 'Offline TF-IDF Fallback (scikit-learn)'
+            : (data.mode === 'rag_live' ? 'Gemini 2.5 Flash RAG' : 'Live Multi-Source Consensus');
+        const cacheLabel = isCached ? 'Cached (within 10-min TTL)' : 'Live Multi-Channel Fetch';
+        const extractedKeywords = data.extracted_query || 'N/A (Direct / Fallback)';
+        const drawerRows = channelOrder.map(chName => {
+            const info = channelStats[chName] || { hits: 0, latency_ms: 0, status: isOffline ? 'offline' : 'checked' };
+            const hits = Number(info.hits || 0);
+            const latency = Number(info.latency_ms || 0);
+            const statusText = info.status || (hits > 0 ? 'ok' : 'checked');
+            return `
+                <tr>
+                    <td><strong>${escapeHtml(chName)}</strong></td>
+                    <td>${escapeHtml(statusText)}</td>
+                    <td>${latency > 0 ? `${latency} ms` : (isOffline ? 'N/A' : '< 100 ms')}</td>
+                    <td>${hits}</td>
+                </tr>
+            `;
+        }).join('');
+
         html += `
-            <div class="rb-result-actions">
-                <a href="${escapeHtml(reportHref)}" class="btn btn-secondary">📄 View Full Forensic Report ↗</a>
-            </div>
+            <details class="rb-how-drawer">
+                <summary>🔎 How RumorBuster Verified This</summary>
+                <div class="rb-how-body">
+                    <div class="rb-how-meta-grid">
+                        <div class="rb-how-meta-item">
+                            <span class="rb-how-meta-label">Extracted Search Keywords</span>
+                            <strong>${escapeHtml(extractedKeywords)}</strong>
+                        </div>
+                        <div class="rb-how-meta-item">
+                            <span class="rb-how-meta-label">Result Freshness</span>
+                            <strong>${escapeHtml(cacheLabel)}</strong>
+                        </div>
+                        <div class="rb-how-meta-item">
+                            <span class="rb-how-meta-label">Verification Engine</span>
+                            <strong>${escapeHtml(engineLabel)}</strong>
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <table class="rb-how-table">
+                            <thead>
+                                <tr>
+                                    <th>Channel Queried</th>
+                                    <th>Status</th>
+                                    <th>Latency (ms)</th>
+                                    <th>Hits</th>
+                                </tr>
+                            </thead>
+                            <tbody>${drawerRows}</tbody>
+                        </table>
+                    </div>
+                </div>
+            </details>
+        `;
+
+        // 5. FORENSIC CHAIN-OF-CUSTODY FOOTER & REPORT EXPORT
+        const reportHref = safeHttpUrl(data.report_url || (data.record_id ? `/report/${data.record_id}` : '#'));
+        const tsIst = data.verified_at_ist || '';
+        const tsUtc = data.verified_at_utc || new Date().toISOString();
+        const sha256 = data.claim_sha256 || 'Not Computed';
+        html += `
+            <footer class="rb-custody-footer" aria-label="Forensic Chain of Custody">
+                <div class="rb-custody-grid">
+                    <div>
+                        <span class="rb-how-meta-label">Verification Timestamp</span>
+                        <strong>${escapeHtml(tsIst ? `${tsIst}  |  ${tsUtc}` : tsUtc)}</strong>
+                    </div>
+                    <div>
+                        <span class="rb-how-meta-label">Analyzed Claim SHA-256 Hash</span>
+                        <code class="rb-custody-hash">${escapeHtml(sha256)}</code>
+                    </div>
+                </div>
+                <div class="rb-custody-actions">
+                    <button type="button" class="btn btn-secondary" id="${escapeHtml(containerId)}-print-btn">
+                        🖨️ Print / Save Forensic Report
+                    </button>
+                    <a href="${escapeHtml(reportHref)}" class="btn btn-secondary">
+                        📄 Open Full Case Report ↗
+                    </a>
+                </div>
+            </footer>
         `;
 
         container.innerHTML = html;
         container.style.display = 'block';
+
+        // Wire One-Click Copy Counter-Rumor Reply button
+        const copyBtn = document.getElementById(`${containerId}-copy-reply-btn`);
+        if (copyBtn) {
+            copyBtn.addEventListener('click', () => {
+                const replyMsg = buildCounterRumorMessage(data, rawList);
+                copyTextToClipboard(replyMsg)
+                    .then(() => {
+                        showToast('Copied! Counter-rumor reply is ready to paste.');
+                        const orig = copyBtn.innerHTML;
+                        copyBtn.innerHTML = '<span>✓</span> Copied!';
+                        setTimeout(() => { copyBtn.innerHTML = orig; }, 2000);
+                    })
+                    .catch(() => {
+                        showToast('Unable to access clipboard automatically.');
+                    });
+            });
+        }
+
+        // Wire Print / Save Forensic Report button
+        const printBtn = document.getElementById(`${containerId}-print-btn`);
+        if (printBtn) {
+            printBtn.addEventListener('click', () => { window.print(); });
+        }
 
         // Attach interactive filter pills (XSS-safe local re-render)
         const filterButtons = container.querySelectorAll('.rb-filter-pill');
@@ -497,6 +741,7 @@ window.RumorBusterVerify = (function() {
         createLoadingStepper,
         showInlineError,
         clearInlineError,
+        verifyFetchJson,
         renderVerificationResult
     };
 })();

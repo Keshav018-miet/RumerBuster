@@ -16,3 +16,5 @@ if os.path.exists(root_templates):
     app.template_folder = root_templates
 if os.path.exists(root_static):
     app.static_folder = root_static
+# Keep debug off in serverless Vercel entrypoints so tracebacks never leak publicly
+app.config['PROPAGATE_EXCEPTIONS'] = False

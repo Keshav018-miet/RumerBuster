@@ -2,6 +2,7 @@ import os
 import re
 import time
 import json
+import hashlib
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from concurrent.futures import ThreadPoolExecutor, wait
@@ -866,16 +867,20 @@ Rules:
             url_headline = url_info.get("headline") or ""
 
         source_verification = self.verifier.verify_source(channel_url)
+        extracted_query = ""
         live_results = []
         live_error = None
         search_budget = max(1.0, min(3.8, deadline - time.monotonic() - 1.6))
         try:
-            _, live_results = retrieve_claim_evidence(
+            extracted_query, live_results = retrieve_claim_evidence(
                 claim_for_analysis, headline=url_headline, timeout_budget=search_budget
             )
         except Exception as e:
             live_error = str(e)
             print(f"[ml_model] Live search failed: {e}")
+
+        dates = _get_current_dates()
+        claim_sha256 = hashlib.sha256(raw_text.encode("utf-8")).hexdigest()
 
         if live_results:
             top_articles = live_results[:8]
@@ -906,6 +911,10 @@ Rules:
                 "atomic_claims": data["atomic_claims"],
                 "source_stances": data["source_stances"],
                 "url_info": url_info,
+                "extracted_query": extracted_query or self.extract_keywords(claim_for_analysis),
+                "claim_sha256": claim_sha256,
+                "verified_at_utc": dates["utc_str"],
+                "verified_at_ist": dates["ist_str"],
                 "channel_stats": get_last_channel_stats(),
                 "mode": mode,
                 "offline_fallback": offline_flag,
@@ -920,6 +929,11 @@ Rules:
         reason = live_error if live_error else "no matching live articles found"
         fallback_payload = self._offline_tfidf_fallback(claim_for_analysis, source_verification, reason)
         fallback_payload["url_info"] = url_info
+        fallback_payload["extracted_query"] = extracted_query or self.extract_keywords(claim_for_analysis)
+        fallback_payload["claim_sha256"] = claim_sha256
+        fallback_payload["verified_at_utc"] = dates["utc_str"]
+        fallback_payload["verified_at_ist"] = dates["ist_str"]
+        fallback_payload["channel_stats"] = {}
         if use_cache:
             CLAIM_VERIFICATION_CACHE.set(cache_key, fallback_payload)
         return fallback_payload

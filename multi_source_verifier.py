@@ -808,27 +808,36 @@ def _run_concurrent_sources(search_query: str, timeframe_24h: bool = False, time
         tasks.append(("google_factcheck_api", lambda: fetch_google_factcheck_api(search_query, limit=5)))
 
     channel_stats = {
-        "Google News": {"hits": 0, "status": "checked"},
-        "Fact-Checkers": {"hits": 0, "status": "checked"},
-        "GDELT": {"hits": 0, "status": "checked"},
-        "PIB": {"hits": 0, "status": "checked"},
-        "Wikipedia": {"hits": 0, "status": "checked"},
+        "Google News": {"hits": 0, "latency_ms": 0, "status": "checked"},
+        "Fact-Checkers": {"hits": 0, "latency_ms": 0, "status": "checked"},
+        "GDELT": {"hits": 0, "latency_ms": 0, "status": "checked"},
+        "PIB": {"hits": 0, "latency_ms": 0, "status": "checked"},
+        "Wikipedia": {"hits": 0, "latency_ms": 0, "status": "checked"},
     }
 
     wait_limit = PARALLEL_WAIT_BUDGET_SECONDS
     if timeout_budget is not None:
         wait_limit = max(0.5, min(PARALLEL_WAIT_BUDGET_SECONDS, float(timeout_budget)))
 
+    def _timed_call(callable_fn):
+        t0 = time.perf_counter()
+        out = callable_fn()
+        elapsed_ms = int(round((time.perf_counter() - t0) * 1000))
+        return out, elapsed_ms
+
     all_articles = []
+    t_pool_start = time.perf_counter()
     executor = ThreadPoolExecutor(max_workers=len(tasks))
     try:
-        future_map = {executor.submit(fn): name for name, fn in tasks}
+        future_map = {executor.submit(_timed_call, fn): name for name, fn in tasks}
         done, not_done = wait(future_map.keys(), timeout=wait_limit)
         for fut in done:
             name = future_map.get(fut, "source")
             bucket = _bucket_for_task(name)
             try:
-                res = fut.result()
+                res, elapsed_ms = fut.result()
+                if bucket in channel_stats:
+                    channel_stats[bucket]["latency_ms"] = max(channel_stats[bucket]["latency_ms"], elapsed_ms)
                 if res:
                     all_articles.extend(res)
                     if bucket in channel_stats:
@@ -838,11 +847,14 @@ def _run_concurrent_sources(search_query: str, timeframe_24h: bool = False, time
                 print(f"[{name}] Worker error: {e}")
                 if bucket in channel_stats and channel_stats[bucket]["hits"] == 0:
                     channel_stats[bucket]["status"] = "error"
+        pool_elapsed_ms = int(round((time.perf_counter() - t_pool_start) * 1000))
         for fut in not_done:
             name = future_map.get(fut, "source")
             bucket = _bucket_for_task(name)
-            if bucket in channel_stats and channel_stats[bucket]["hits"] == 0:
-                channel_stats[bucket]["status"] = "timeout"
+            if bucket in channel_stats:
+                channel_stats[bucket]["latency_ms"] = max(channel_stats[bucket]["latency_ms"], pool_elapsed_ms)
+                if channel_stats[bucket]["hits"] == 0:
+                    channel_stats[bucket]["status"] = "timeout"
             fut.cancel()
     finally:
         # Never block on slow background sockets during shutdown

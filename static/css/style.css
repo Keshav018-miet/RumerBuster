@@ -2008,4 +2008,195 @@ input, textarea, select {
     background-color: rgba(56, 189, 248, 0.08);
 }
 
+/* One-Click Copy Counter-Rumor Reply & Confirmation Toast */
+.rb-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px dashed var(--border-color);
+    align-items: center;
+}
+
+.rb-copy-reply-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.55rem 1.1rem;
+    border-radius: 8px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    background-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.rb-copy-reply-btn:hover {
+    background-color: var(--btn-primary-hover);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+}
+
+.rb-toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 9999;
+    background-color: #0f172a;
+    color: #ffffff;
+    padding: 0.75rem 1.2rem;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(16, 185, 129, 0.5);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    pointer-events: none;
+}
+
+.rb-toast.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Collapsible "How RumorBuster Verified This" Transparency Drawer */
+.rb-how-drawer {
+    margin-top: 1.25rem;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background-color: var(--bg-color);
+    overflow: hidden;
+}
+
+.rb-how-drawer summary {
+    padding: 0.85rem 1.1rem;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    user-select: none;
+}
+
+.rb-how-drawer summary::-webkit-details-marker {
+    display: none;
+}
+
+.rb-how-drawer summary::after {
+    content: "▾";
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    transition: transform 0.2s ease;
+}
+
+.rb-how-drawer[open] summary::after {
+    transform: rotate(180deg);
+}
+
+.rb-how-body {
+    padding: 0 1.1rem 1.1rem;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.85rem;
+}
+
+.rb-how-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 0.7rem;
+    margin-top: 0.85rem;
+    margin-bottom: 0.9rem;
+}
+
+.rb-how-meta-item {
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 0.65rem 0.8rem;
+}
+
+.rb-how-meta-label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 0.2rem;
+}
+
+.rb-how-table {
+    margin-top: 0.5rem;
+    font-size: 0.82rem;
+}
+
+.rb-how-table th, .rb-how-table td {
+    padding: 0.5rem 0.65rem;
+}
+
+/* Forensic Chain-of-Custody Footer */
+.rb-custody-footer {
+    margin-top: 1.35rem;
+    padding: 1rem 1.15rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-color);
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.rb-custody-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0.75rem;
+    font-size: 0.82rem;
+}
+
+.rb-custody-hash {
+    font-family: monospace;
+    font-size: 0.78rem;
+    word-break: break-all;
+    color: var(--text-primary);
+    background-color: var(--card-bg);
+    padding: 0.35rem 0.55rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    margin-top: 0.25rem;
+    display: block;
+}
+
+.rb-custody-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--border-color);
+}
+
+@media print {
+    header, .app-footer, #news-verify-form, #news-loading-stepper,
+    #live-loading-stepper, .rb-samples-wrap, .rb-copy-reply-btn,
+    .rb-filter-bar, .rb-custody-actions {
+        display: none !important;
+    }
+    body, .card {
+        background: #ffffff !important;
+        box-shadow: none !important;
+        border: none !important;
+    }
+}
+
+
 

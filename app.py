@@ -1,6 +1,7 @@
 import os
 import time
 import uuid
+import hashlib
 import secrets
 import threading
 from functools import wraps
@@ -368,6 +369,9 @@ def news_analysis():
         channels_checked = _active_channel_count()
         record_id = str(uuid.uuid4())
         supporting = result.get("supporting_sources") or []
+        claim_sha256 = result.get("claim_sha256") or hashlib.sha256(full_text.encode("utf-8")).hexdigest()
+        verified_at_utc = result.get("verified_at_utc") or ""
+        verified_at_ist = result.get("verified_at_ist") or ""
 
         metadata = {
             "text_length": len(text),
@@ -383,6 +387,11 @@ def news_analysis():
             "atomic_claims": result.get("atomic_claims", []),
             "source_stances": result.get("source_stances", []),
             "url_info": result.get("url_info"),
+            "extracted_query": result.get("extracted_query", ""),
+            "channel_stats": result.get("channel_stats", {}),
+            "claim_sha256": claim_sha256,
+            "verified_at_utc": verified_at_utc,
+            "verified_at_ist": verified_at_ist,
             "summary": result.get("summary") or result.get("fact_check_info", ""),
             "channels_checked": channels_checked,
         }
@@ -395,7 +404,7 @@ def news_analysis():
             'input_name': headline if headline else (text[:55] + "..." if len(text) > 55 else text),
             'file_type': 'url' if result.get('url_info') else 'text',
             'file_size': len(full_text),
-            'sha256_hash': None,
+            'sha256_hash': claim_sha256,
             'perceptual_hash': None,
             'result': result.get('verdict') or result['prediction'],
             'confidence': result['confidence'],
@@ -403,7 +412,10 @@ def news_analysis():
             'fact_check_info': result.get('summary') or result['fact_check_info']
         }
 
-        save_record(record_data)
+        try:
+            save_record(record_data)
+        except Exception as db_err:
+            print(f"[news_analysis] Non-fatal DB save note: {db_err}")
 
         if is_ajax:
             return {
@@ -421,6 +433,10 @@ def news_analysis():
                 "raw_articles": supporting,
                 "supporting_sources": supporting,
                 "url_info": result.get("url_info"),
+                "extracted_query": result.get("extracted_query", ""),
+                "claim_sha256": claim_sha256,
+                "verified_at_utc": verified_at_utc,
+                "verified_at_ist": verified_at_ist,
                 "channel_stats": result.get("channel_stats", {}),
                 "source_verification": result.get("source_verification"),
                 "mode": result.get("mode", "offline_fallback"),
@@ -660,6 +676,10 @@ def verify_live():
 
     record_id = str(uuid.uuid4())
     raw_articles = result.get("raw_articles", [])
+    claim_sha256 = result.get("claim_sha256") or hashlib.sha256(claim.encode("utf-8")).hexdigest()
+    verified_at_utc = result.get("verified_at_utc") or ""
+    verified_at_ist = result.get("verified_at_ist") or ""
+
     metadata = {
         "supporting_sources": raw_articles if raw_articles else result.get("supporting_sources", []),
         "reasoning": result.get("summary") or result.get("reasoning", ""),
@@ -673,6 +693,11 @@ def verify_live():
         "atomic_claims": result.get("atomic_claims", []),
         "source_stances": result.get("source_stances", []),
         "url_info": result.get("url_info"),
+        "extracted_query": result.get("extracted_query", ""),
+        "channel_stats": result.get("channel_stats", {}),
+        "claim_sha256": claim_sha256,
+        "verified_at_utc": verified_at_utc,
+        "verified_at_ist": verified_at_ist,
         "channels_checked": result.get("channels_checked", 10),
     }
 
@@ -682,7 +707,7 @@ def verify_live():
         'input_name': claim[:50] + "..." if len(claim) > 50 else claim,
         'file_type': 'url' if result.get('url_info') else 'text',
         'file_size': len(claim),
-        'sha256_hash': None,
+        'sha256_hash': claim_sha256,
         'perceptual_hash': None,
         'result': result.get('verdict') or result.get('verification_status', 'Unverified / Insufficient Evidence'),
         'confidence': result.get('confidence', result.get('confidence_score', 0)),
@@ -690,7 +715,10 @@ def verify_live():
         'fact_check_info': result.get('summary') or result.get('reasoning', '')
     }
 
-    save_record(record_data)
+    try:
+        save_record(record_data)
+    except Exception as db_err:
+        print(f"[verify_live] Non-fatal DB save note: {db_err}")
 
     return {
         "verdict": result.get("verdict") or result.get("verification_status"),
@@ -708,6 +736,9 @@ def verify_live():
         "supporting_sources": result.get("supporting_sources", []),
         "raw_articles": raw_articles,
         "extracted_query": result.get("extracted_query", ""),
+        "claim_sha256": claim_sha256,
+        "verified_at_utc": verified_at_utc,
+        "verified_at_ist": verified_at_ist,
         "url_info": result.get("url_info"),
         "channel_stats": result.get("channel_stats", {}),
         "mode": result.get("mode", "offline_fallback"),
@@ -772,6 +803,41 @@ def api_origin_trace():
     report['record_id'] = record_id
     
     return report
+
+def _wants_json_error() -> bool:
+    return (
+        request.is_json
+        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or request.path.startswith('/verify/')
+        or request.path.startswith('/api/')
+    )
+
+
+@app.errorhandler(404)
+def handle_404(err):
+    if _wants_json_error():
+        return {"error": "Requested resource or endpoint was not found."}, 404
+    flash("The requested page was not found.", "error")
+    return redirect(url_for('index'))
+
+
+@app.errorhandler(429)
+def handle_429(err):
+    if _wants_json_error():
+        return {"error": "Too many verification requests. Please wait a few minutes and try again."}, 429
+    flash("Too many requests. Please wait a few minutes and try again.", "error")
+    return redirect(url_for('dashboard' if session.get('user_id') else 'index'))
+
+
+@app.errorhandler(500)
+@app.errorhandler(Exception)
+def handle_unexpected_error(err):
+    print(f"[GlobalErrorHandler] {request.path}: {err}")
+    if _wants_json_error():
+        return {"error": "Temporary service issue while verifying. Please retry in a moment."}, 500
+    flash("Something went wrong on our side while loading that page. Please try again.", "error")
+    return redirect(url_for('dashboard' if session.get('user_id') else 'index'))
+
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)

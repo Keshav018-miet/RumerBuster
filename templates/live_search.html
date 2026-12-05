@@ -93,7 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
         stepper.start();
 
         try {
-            const response = await fetch("{{ url_for('verify_live') }}", {
+            const outcome = await window.RumorBusterVerify.verifyFetchJson("{{ url_for('verify_live') }}", {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -101,13 +101,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 body: JSON.stringify({ claim: claim })
             });
 
-            const data = await response.json();
             stepper.finish();
 
-            if (!response.ok || data.error) {
-                window.RumorBusterVerify.showInlineError('live-error-container', data.error || 'Verification failed. Please try again.');
+            if (!outcome.ok) {
+                window.RumorBusterVerify.showInlineError('live-error-container', outcome.error);
             } else {
-                window.RumorBusterVerify.renderVerificationResult('result-container', data);
+                window.RumorBusterVerify.renderVerificationResult('result-container', outcome.data);
             }
         } catch (error) {
             stepper.finish();

@@ -2,6 +2,7 @@ import os
 import re
 import time
 import json
+import hashlib
 import socket
 import ipaddress
 from urllib.parse import urlparse, urljoin
@@ -493,11 +494,11 @@ def retrieve_claim_evidence(claim_text: str, headline: str = "", timeout_budget:
 
     all_hits = []
     merged_stats = {
-        "Google News": {"hits": 0, "status": "checked"},
-        "Fact-Checkers": {"hits": 0, "status": "checked"},
-        "GDELT": {"hits": 0, "status": "checked"},
-        "PIB": {"hits": 0, "status": "checked"},
-        "Wikipedia": {"hits": 0, "status": "checked"},
+        "Google News": {"hits": 0, "latency_ms": 0, "status": "checked"},
+        "Fact-Checkers": {"hits": 0, "latency_ms": 0, "status": "checked"},
+        "GDELT": {"hits": 0, "latency_ms": 0, "status": "checked"},
+        "PIB": {"hits": 0, "latency_ms": 0, "status": "checked"},
+        "Wikipedia": {"hits": 0, "latency_ms": 0, "status": "checked"},
     }
     sub_budget = max(1.0, float(timeout_budget) - 0.15)
 
@@ -518,6 +519,7 @@ def retrieve_claim_evidence(claim_text: str, headline: str = "", timeout_budget:
                 for k, v in (st or {}).items():
                     if k in merged_stats:
                         merged_stats[k]["hits"] += int(v.get("hits", 0))
+                        merged_stats[k]["latency_ms"] = max(merged_stats[k]["latency_ms"], int(v.get("latency_ms", 0)))
                         if v.get("hits", 0) > 0:
                             merged_stats[k]["status"] = "ok"
                         elif merged_stats[k]["status"] == "checked" and v.get("status") in ("timeout", "error"):
@@ -581,6 +583,9 @@ def fact_check_claim(claim: str, use_cache: bool = True):
 
     helper = FakeNewsModel()
     channels_checked = _active_channel_count()
+    from ml_model import _get_current_dates
+    dates = _get_current_dates()
+    claim_sha256 = hashlib.sha256(raw_input.encode("utf-8")).hexdigest()
 
     if articles:
         top_articles = articles[:8]
@@ -622,6 +627,9 @@ def fact_check_claim(claim: str, use_cache: bool = True):
             "supporting_sources": urls,
             "raw_articles": formatted_articles,
             "extracted_query": query,
+            "claim_sha256": claim_sha256,
+            "verified_at_utc": dates["utc_str"],
+            "verified_at_ist": dates["ist_str"],
             "url_info": url_info,
             "channel_stats": get_last_channel_stats(),
             "mode": mode,
@@ -652,7 +660,11 @@ def fact_check_claim(claim: str, use_cache: bool = True):
         "supporting_sources": [],
         "raw_articles": [],
         "extracted_query": query,
+        "claim_sha256": claim_sha256,
+        "verified_at_utc": dates["utc_str"],
+        "verified_at_ist": dates["ist_str"],
         "url_info": url_info,
+        "channel_stats": {},
         "mode": "offline_fallback",
         "offline_fallback": True,
         "cached": False,
