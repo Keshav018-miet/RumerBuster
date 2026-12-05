@@ -5,7 +5,8 @@ import json
 import hashlib
 import socket
 import ipaddress
-from urllib.parse import urlparse, urljoin
+from urllib.parse import urlparse, urljoin, quote_plus
+import feedparser
 import requests
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
@@ -15,6 +16,15 @@ from multi_source_verifier import (
     fast_extract_keywords,
     live_search_by_keywords,
     deduplicate_articles,
+    fetch_pib_rss,
+    normalize_article,
+    classify_source_tier,
+    _split_rss_title_publisher,
+    _canonical_url,
+    _canonical_title,
+    _clean_text,
+    DEFAULT_HEADERS,
+    STOPWORDS,
     CLAIM_VERIFICATION_CACHE,
     SOURCE_TIMEOUT_SECONDS,
     TOTAL_PIPELINE_BUDGET_SECONDS,
@@ -674,3 +684,586 @@ def fact_check_claim(claim: str, use_cache: bool = True):
     if use_cache:
         CLAIM_VERIFICATION_CACHE.set(cache_key, fallback_payload)
     return fallback_payload
+
+
+# ==========================================================================
+# Live Search Tab: Real-Time News Briefing Engine (Freshness-First + Gemini)
+# ==========================================================================
+
+_BRIEFING_SOURCE_TIMEOUT_SECONDS = 4.0
+
+_BRIEFING_FILLER_RE = re.compile(
+    r"\b(?:what\s+(?:happened|is\s+happening|are\s+the)|tell\s+me\s+about|give\s+me|"
+    r"in\s+the\s+last\s+24\s*hours?|last\s+24\s*hours?|past\s+24\s*hours?|24\s*hours?|24h|24\s*hrs|"
+    r"in\s+the\s+last\s+7\s*days?|last\s+7\s*days?|past\s+week|this\s+week|right\s+now|"
+    r"today|latest|current|breaking|top\s+news|updates?\s+on|news\s+about)\b",
+    re.I,
+)
+
+
+def resolve_briefing_timeframe(query: str, explicit_timeframe: str = None) -> str:
+    """
+    Resolves timeframe into '24h', '7d', or 'any'.
+    Defaults to '24h' automatically when query mentions '24 hours', 'today',
+    'right now', 'latest', or 'breaking'.
+    """
+    tf = (explicit_timeframe or "").strip().lower()
+    if tf in ("24h", "7d", "any"):
+        return tf
+
+    q_low = (query or "").lower()
+    if any(
+        cue in q_low
+        for cue in ("24 hours", "24 hour", "24h", "24 hrs", "today", "right now", "latest", "breaking", "tonight", "this morning")
+    ):
+        return "24h"
+    if any(cue in q_low for cue in ("7 days", "7d", "this week", "past week", "last week")):
+        return "7d"
+    return "any"
+
+
+def extract_briefing_query(query: str) -> str:
+    """Cleans natural-language briefing prompts into crisp search keywords."""
+    raw = (query or "").strip()
+    if not raw:
+        return ""
+    stripped = _BRIEFING_FILLER_RE.sub(" ", raw)
+    stripped = re.sub(r"[?!.,;:\"'()\[\]]+", " ", stripped)
+    stripped = re.sub(r"\s+", " ", stripped).strip()
+
+    tokens = [
+        tok for tok in re.findall(r"[A-Za-z0-9][A-Za-z0-9'\-]*", stripped)
+        if tok.lower() not in STOPWORDS and (len(tok) > 1 or tok.isdigit())
+    ]
+    if len(tokens) > 7:
+        kw = fast_extract_keywords(stripped, max_keywords=7)
+        if kw:
+            return kw
+    if tokens:
+        return " ".join(tokens[:7])
+    return fast_extract_keywords(raw, max_keywords=7) or raw[:80]
+
+
+def _fetch_briefing_google_rss(query: str, timeframe: str, edition: str = "IN", limit: int = 10) -> list:
+    """Freshness-scoped Google News RSS fetch (supports when:1d and when:7d)."""
+    if not query:
+        return []
+    q_scoped = query
+    if timeframe == "24h":
+        q_scoped = f"{query} when:1d"
+    elif timeframe == "7d":
+        q_scoped = f"{query} when:7d"
+
+    if edition.upper() == "IN":
+        url = f"https://news.google.com/rss/search?q={quote_plus(q_scoped)}&hl=en-IN&gl=IN&ceid=IN:en"
+    else:
+        url = f"https://news.google.com/rss/search?q={quote_plus(q_scoped)}&hl=en-US&gl=US&ceid=US:en"
+
+    results = []
+    try:
+        resp = requests.get(url, timeout=_BRIEFING_SOURCE_TIMEOUT_SECONDS, headers=DEFAULT_HEADERS)
+        if resp.status_code != 200:
+            return results
+        feed = feedparser.parse(resp.content)
+        for entry in feed.get("entries", [])[:limit]:
+            explicit_src = ""
+            if hasattr(entry, "source") and isinstance(entry.source, dict):
+                explicit_src = entry.source.get("title", "")
+            title, publisher = _split_rss_title_publisher(entry.get("title", ""), explicit_src)
+            snippet = _clean_text(entry.get("summary", "") or title)
+            art = normalize_article(
+                title=title,
+                url=entry.get("link", ""),
+                publisher=publisher,
+                published_date=entry.get("published", ""),
+                snippet=snippet[:280] if snippet else title,
+            )
+            art["published_at"] = art["published_date"]
+            results.append(art)
+    except Exception as e:
+        print(f"[Briefing-GoogleNews-{edition}] Timeout/Error: {e}")
+    return results
+
+
+def _format_gdelt_seendate(seendate: str) -> str:
+    """Formats GDELT seendate (e.g., 20261205T143000Z) while retaining HH:MM UTC."""
+    s = (seendate or "").strip()
+    m = re.match(r"^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})", s)
+    if m:
+        return f"{m.group(1)}-{m.group(2)}-{m.group(3)} {m.group(4)}:{m.group(5)} UTC"
+    if len(s) >= 8 and s[:8].isdigit():
+        return f"{s[:4]}-{s[4:6]}-{s[6:8]}"
+    return s
+
+
+def _fetch_briefing_gdelt(query: str, timeframe: str, limit: int = 12) -> list:
+    """GDELT 2.0 DOC API sorted newest-first with optional timespan=24h or 7d."""
+    if not query:
+        return []
+    terms = [t for t in re.findall(r"[A-Za-z0-9]+", query) if len(t) >= 2]
+    if not terms:
+        return []
+    gdelt_query = " ".join(terms[:6])
+    url = (
+        f"https://api.gdeltproject.org/api/v2/doc/doc?"
+        f"query={quote_plus(gdelt_query)}&mode=artlist&maxrecords={limit}&sort=DateDesc&format=json"
+    )
+    if timeframe == "24h":
+        url += "&timespan=24h"
+    elif timeframe == "7d":
+        url += "&timespan=7d"
+
+    results = []
+    try:
+        resp = requests.get(url, timeout=_BRIEFING_SOURCE_TIMEOUT_SECONDS, headers=DEFAULT_HEADERS)
+        if resp.status_code != 200 or not resp.text.strip().startswith("{"):
+            return results
+        data = resp.json()
+        for art_raw in data.get("articles", [])[:limit]:
+            domain = art_raw.get("domain", "") or "GDELT News"
+            pub_at = _format_gdelt_seendate(art_raw.get("seendate", ""))
+            art = normalize_article(
+                title=art_raw.get("title", ""),
+                url=art_raw.get("url", ""),
+                publisher=domain,
+                published_date=pub_at,
+                snippet=f"Reported by {domain} ({art_raw.get('sourcecountry', 'Global')}).",
+            )
+            art["published_at"] = art["published_date"]
+            results.append(art)
+    except Exception as e:
+        print(f"[Briefing-GDELT] Timeout/Error: {e}")
+    return results
+
+
+def fetch_fresh_news_articles(query: str, timeframe: str = None, timeout_budget: float = 4.0, max_articles: int = 12) -> dict:
+    """
+    Freshness-first concurrent fetch across Google News RSS (IN & Global),
+    GDELT 2.0 DOC API, and PIB Press Releases RSS (4s max timeout per source).
+    Deduplicates by URL/headline, sorts newest-first, and keeps top 10-12 articles.
+    """
+    from ml_model import _parse_article_date
+
+    resolved_tf = resolve_briefing_timeframe(query, timeframe)
+    search_query = extract_briefing_query(query)
+    if not search_query:
+        return {
+            "query": "",
+            "timeframe": resolved_tf,
+            "articles": [],
+            "channel_stats": {},
+        }
+
+    tasks = [
+        ("Google News (IN)", lambda: _fetch_briefing_google_rss(search_query, resolved_tf, edition="IN", limit=10)),
+        ("Google News (Global)", lambda: _fetch_briefing_google_rss(search_query, resolved_tf, edition="GLOBAL", limit=6)),
+        ("GDELT", lambda: _fetch_briefing_gdelt(search_query, resolved_tf, limit=12)),
+        ("PIB", lambda: fetch_pib_rss(search_query, limit=6)),
+    ]
+
+    stats = {
+        name: {"hits": 0, "latency_ms": 0, "status": "checked"}
+        for name, _ in tasks
+    }
+
+    def _run_timed(fn):
+        t0 = time.perf_counter()
+        res = fn()
+        return res, int((time.perf_counter() - t0) * 1000)
+
+    raw_articles = []
+    executor = ThreadPoolExecutor(max_workers=len(tasks))
+    try:
+        future_map = {executor.submit(_run_timed, fn): name for name, fn in tasks}
+        done, not_done = wait(list(future_map.keys()), timeout=float(timeout_budget))
+        for fut in done:
+            name = future_map[fut]
+            try:
+                res, elapsed_ms = fut.result()
+                stats[name]["latency_ms"] = elapsed_ms
+                if res:
+                    stats[name]["hits"] = len(res)
+                    stats[name]["status"] = "ok"
+                    raw_articles.extend(res)
+            except Exception as e:
+                stats[name]["status"] = "error"
+                print(f"[Briefing-{name}] Worker error: {e}")
+        for fut in not_done:
+            name = future_map[fut]
+            fut.cancel()
+            stats[name]["status"] = "timeout"
+            stats[name]["latency_ms"] = int(float(timeout_budget) * 1000)
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
+
+    # Deduplicate by canonical URL & normalized headline
+    seen_urls = set()
+    seen_titles = set()
+    deduped = []
+    q_tokens = set(re.findall(r"[a-z0-9]+", search_query.lower())) - STOPWORDS
+    tier_weight = {
+        "Official / Fact-Check": 3,
+        "Trusted News": 2,
+        "General Web": 1,
+    }
+
+    for art in raw_articles:
+        url = (art.get("url") or "").strip()
+        title = (art.get("title") or "").strip()
+        if not url or not title:
+            continue
+        c_url = _canonical_url(url)
+        c_title = _canonical_title(title)
+        if not c_title or c_url in seen_urls or c_title in seen_titles:
+            continue
+        seen_urls.add(c_url)
+        seen_titles.add(c_title)
+
+        pub_str = art.get("published_at") or art.get("published_date") or "Recent"
+        dt = _parse_article_date(pub_str)
+        hay = f"{title} {art.get('snippet', '')}".lower()
+        overlap = sum(1 for tok in q_tokens if tok in hay) if q_tokens else 1
+
+        clean_item = {
+            "title": title,
+            "publisher": art.get("publisher") or "News Outlet",
+            "published_at": pub_str,
+            "published_date": pub_str,
+            "url": url,
+            "snippet": art.get("snippet") or title,
+            "source_tier": art.get("source_tier") or classify_source_tier(art.get("publisher", ""), url),
+            "_sort_ts": dt.timestamp() if dt else 0.0,
+            "_sort_rel": overlap,
+            "_sort_tier": tier_weight.get(art.get("source_tier", "General Web"), 1),
+        }
+        deduped.append(clean_item)
+
+    # Filter out obviously irrelevant items when query terms exist and enough matches exist
+    if q_tokens:
+        matched = [a for a in deduped if a["_sort_rel"] >= 1]
+        if len(matched) >= 5:
+            deduped = matched
+
+    # Sort newest-first, breaking timestamp ties by relevance and source credibility tier
+    deduped.sort(
+        key=lambda a: (a["_sort_ts"], a["_sort_rel"], a["_sort_tier"]),
+        reverse=True,
+    )
+
+    top_articles = []
+    for item in deduped[:max_articles]:
+        top_articles.append({
+            "title": item["title"],
+            "publisher": item["publisher"],
+            "published_at": item["published_at"],
+            "published_date": item["published_date"],
+            "url": item["url"],
+            "snippet": item["snippet"],
+            "source_tier": item["source_tier"],
+        })
+
+    return {
+        "query": search_query,
+        "timeframe": resolved_tf,
+        "articles": top_articles,
+        "channel_stats": stats,
+    }
+
+
+def _generate_briefing_with_gemini(user_query: str, timeframe: str, articles: list, dates: dict, timeout_budget: float = 3.2):
+    """
+    Uses Gemini 2.5 Flash to synthesize retrieved live articles into a strict JSON
+    news briefing (`overview` + 5-10 sourced `bulletins`), strictly grounded in URLs retrieved.
+    """
+    wait_limit = float(timeout_budget)
+    if not ai_client or not types or not articles or wait_limit < 0.8:
+        return None
+
+    tf_label = {"24h": "Last 24 hours", "7d": "Last 7 days", "any": "Latest available coverage"}.get(timeframe, "Latest")
+    article_lines = []
+    url_lookup = {}
+    for idx, art in enumerate(articles[:12], 1):
+        art_url = art["url"]
+        url_lookup[art_url] = art
+        article_lines.append(
+            f"[{idx}] Publisher: {art['publisher']} | Published: {art['published_at']}\n"
+            f"Headline: {art['title']}\n"
+            f"Snippet: {art['snippet']}\n"
+            f"URL: {art_url}"
+        )
+    articles_block = "\n\n".join(article_lines)
+
+    prompt = f"""You are RumorBuster Live News Briefing Engine.
+Today's Reference Date: {dates['ist_str']} ({dates['utc_str']})
+Requested Timeframe: {tf_label}
+User Query / Topic: {user_query}
+
+Retrieved Live News Articles (sorted newest-first):
+{articles_block}
+
+Instructions:
+1. Write a concise 2-3 sentence `overview` directly answering the user's question based ONLY on the retrieved articles above. Do NOT judge True/Fake and do NOT invent external facts.
+2. Produce between 5 and 10 key `bulletins` covering the most important, distinct updates from the retrieved articles (or as many as exist if fewer than 5 articles were retrieved).
+3. For every bulletin object provide:
+   - `headline`: short, scannable title
+   - `summary`: 1-2 sentence factual takeaway strictly from the article
+   - `publisher`: exact publisher name
+   - `published_at`: exact published date/time string from the article
+   - `url`: EXACT verbatim URL from one of the retrieved articles above (never invent or alter a URL)."""
+
+    def _invoke():
+        return ai_client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema={
+                    "type": "OBJECT",
+                    "properties": {
+                        "overview": {"type": "STRING"},
+                        "bulletins": {
+                            "type": "ARRAY",
+                            "items": {
+                                "type": "OBJECT",
+                                "properties": {
+                                    "headline": {"type": "STRING"},
+                                    "summary": {"type": "STRING"},
+                                    "publisher": {"type": "STRING"},
+                                    "published_at": {"type": "STRING"},
+                                    "url": {"type": "STRING"},
+                                },
+                                "required": ["headline", "summary", "publisher", "published_at", "url"],
+                            },
+                        },
+                    },
+                    "required": ["overview", "bulletins"],
+                },
+            ),
+        )
+
+    executor = ThreadPoolExecutor(max_workers=1)
+    try:
+        fut = executor.submit(_invoke)
+        done, _ = wait([fut], timeout=wait_limit)
+        if fut not in done:
+            fut.cancel()
+            print(f"[live_search] Gemini briefing timed out after {wait_limit:.2f}s.")
+            return None
+
+        parsed = json.loads(fut.result().text)
+        overview = (parsed.get("overview") or "").strip()
+        raw_bulletins = parsed.get("bulletins") or []
+
+        valid_bulletins = []
+        used_urls = set()
+        for b in raw_bulletins[:10]:
+            if not isinstance(b, dict):
+                continue
+            b_url = (b.get("url") or "").strip()
+            matched_art = url_lookup.get(b_url)
+            if not matched_art:
+                # Match by canonical URL or publisher/headline fallback inside retrieved set only
+                c_b_url = _canonical_url(b_url)
+                for candidate in articles:
+                    if _canonical_url(candidate["url"]) == c_b_url:
+                        matched_art = candidate
+                        break
+            if not matched_art:
+                continue
+
+            headline = (b.get("headline") or "").strip() or matched_art["title"]
+            summary = (b.get("summary") or "").strip() or matched_art["snippet"]
+            valid_bulletins.append({
+                "headline": headline,
+                "summary": summary,
+                "publisher": (b.get("publisher") or "").strip() or matched_art["publisher"],
+                "published_at": (b.get("published_at") or "").strip() or matched_art["published_at"],
+                "url": matched_art["url"],
+            })
+            used_urls.add(matched_art["url"])
+
+        # Guarantee 5-10 bulletins whenever enough articles exist
+        target_min = min(5, len(articles))
+        for art in articles:
+            if len(valid_bulletins) >= target_min:
+                break
+            if art["url"] not in used_urls:
+                valid_bulletins.append({
+                    "headline": art["title"],
+                    "summary": art["snippet"] if art["snippet"] and art["snippet"] != art["title"] else f"Reported by {art['publisher']}.",
+                    "publisher": art["publisher"],
+                    "published_at": art["published_at"],
+                    "url": art["url"],
+                })
+                used_urls.add(art["url"])
+
+        if not overview or not valid_bulletins:
+            return None
+
+        return {
+            "overview": overview,
+            "bulletins": valid_bulletins[:10],
+        }
+    except Exception as e:
+        print(f"[live_search] Gemini briefing error: {e}")
+        return None
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
+
+
+def _build_feed_fallback_briefing(user_query: str, timeframe: str, articles: list, dates: dict) -> dict:
+    """
+    Deterministic RSS/GDELT/PIB briefing fallback when Gemini is unavailable or times out.
+    Returns an extractive overview + top 5-10 newest headlines with direct source links.
+    """
+    if not articles:
+        return {
+            "overview": (
+                f"No recent matching news articles were retrieved for \"{user_query}\" "
+                f"across Google News RSS, GDELT, or PIB as of {dates['ist_str']}. "
+                "Try broadening your keywords or switching the timeframe to 'any'."
+            ),
+            "bulletins": [],
+        }
+
+    top_pubs = []
+    for a in articles:
+        p = a.get("publisher", "")
+        if p and p not in top_pubs:
+            top_pubs.append(p)
+        if len(top_pubs) >= 4:
+            break
+
+    tf_phrase = {
+        "24h": "the last 24 hours",
+        "7d": "the past 7 days",
+        "any": "recent live coverage",
+    }.get(timeframe, "recent live coverage")
+
+    overview = (
+        f"Retrieved {len(articles)} live reports covering \"{user_query}\" across {tf_phrase} "
+        f"from sources including {', '.join(top_pubs)}. "
+        f"AI narrative summarization is temporarily in feed fallback mode; newest headlines and direct links are listed below as of {dates['ist_str']}."
+    )
+
+    bulletins = []
+    for art in articles[:10]:
+        snip = (art.get("snippet") or "").strip()
+        if not snip or snip == art["title"]:
+            snip = f"Latest dispatch published by {art['publisher']} ({art['published_at']})."
+        bulletins.append({
+            "headline": art["title"],
+            "summary": snip,
+            "publisher": art["publisher"],
+            "published_at": art["published_at"],
+            "url": art["url"],
+        })
+
+    return {
+        "overview": overview,
+        "bulletins": bulletins,
+    }
+
+
+def live_news_briefing(query: str, timeframe: str = None, use_cache: bool = True) -> dict:
+    """
+    Unified Real-Time News Briefing Pipeline for Live Search:
+    - Accepts a topic, natural-language question, or public http(s):// URL
+    - Resolves timeframe ('24h', '7d', 'any', auto-defaulting to '24h' on freshness cues)
+    - Fetches newest deduplicated articles concurrently across Google News RSS, GDELT, PIB (<=4s/source)
+    - Generates an evidence-grounded overview + 5-10 sourced bulletins via Gemini 2.5 Flash
+      with an automatic RSS/GDELT headline fallback if Gemini is unavailable.
+    """
+    from ml_model import _get_current_dates
+
+    raw_input = (query or "").strip()
+    if looks_like_url(raw_input):
+        safe, reason = is_safe_public_url(raw_input)
+        if not safe:
+            raise UnsafeUrlError(reason)
+
+    resolved_tf = resolve_briefing_timeframe(raw_input, timeframe)
+    cache_key = CLAIM_VERIFICATION_CACHE.make_key(raw_input, resolved_tf, scope="live_briefing")
+    if use_cache:
+        cached_hit = CLAIM_VERIFICATION_CACHE.get(cache_key)
+        if cached_hit is not None:
+            cached_copy = dict(cached_hit)
+            cached_copy["cached"] = True
+            return cached_copy
+
+    deadline = time.monotonic() + TOTAL_PIPELINE_BUDGET_SECONDS
+    url_info = None
+    topic_for_search = raw_input
+    if looks_like_url(raw_input):
+        url_budget = max(1.5, min(3.8, deadline - time.monotonic() - 3.5))
+        url_info = extract_claim_from_url(raw_input, timeout_budget=url_budget)
+        topic_for_search = url_info.get("headline") or url_info.get("extracted_text") or raw_input
+
+    search_budget = max(1.5, min(4.0, deadline - time.monotonic() - 1.5))
+    fetch_res = fetch_fresh_news_articles(
+        topic_for_search,
+        timeframe=resolved_tf,
+        timeout_budget=search_budget,
+        max_articles=12,
+    )
+
+    articles = fetch_res["articles"]
+    extracted_query = fetch_res["query"]
+    channel_stats = fetch_res["channel_stats"]
+    dates = _get_current_dates()
+    query_sha256 = hashlib.sha256(raw_input.encode("utf-8")).hexdigest()
+
+    if articles:
+        ai_budget = max(0.0, deadline - time.monotonic() - 0.15)
+        gemini_out = _generate_briefing_with_gemini(
+            raw_input,
+            resolved_tf,
+            articles,
+            dates,
+            timeout_budget=ai_budget,
+        )
+        if gemini_out is not None:
+            mode = "briefing_live"
+            ai_fallback = False
+            briefing_data = gemini_out
+        else:
+            mode = "briefing_feed_fallback"
+            ai_fallback = True
+            briefing_data = _build_feed_fallback_briefing(raw_input, resolved_tf, articles, dates)
+    else:
+        mode = "no_results"
+        ai_fallback = True
+        briefing_data = _build_feed_fallback_briefing(raw_input, resolved_tf, [], dates)
+
+    sources_clean = [
+        {
+            "title": a["title"],
+            "publisher": a["publisher"],
+            "published_at": a["published_at"],
+            "url": a["url"],
+            "snippet": a["snippet"],
+            "source_tier": a["source_tier"],
+        }
+        for a in articles
+    ]
+
+    payload = {
+        "query": raw_input,
+        "extracted_query": extracted_query,
+        "timeframe": resolved_tf,
+        "overview": briefing_data["overview"],
+        "bulletins": briefing_data["bulletins"],
+        "sources": sources_clean,
+        "channel_stats": channel_stats,
+        "url_info": url_info,
+        "retrieved_at_utc": dates["utc_str"],
+        "retrieved_at_ist": dates["ist_str"],
+        "query_sha256": query_sha256,
+        "mode": mode,
+        "ai_fallback": ai_fallback,
+        "cached": False,
+    }
+    if use_cache:
+        CLAIM_VERIFICATION_CACHE.set(cache_key, payload)
+    return payload
+

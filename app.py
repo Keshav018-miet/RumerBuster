@@ -654,27 +654,24 @@ def report(record_id):
         
     return render_template('report.html', record=record_copy)
 
-@app.route('/live_fact_check', methods=['GET'])
-@login_required
-def live_fact_check_ui():
-    return render_template('live_search.html')
-
-@app.route('/verify/live', methods=['POST'])
-@login_required
-def verify_live():
+def _run_live_news_briefing_endpoint():
+    """Shared handler for Live Search real-time news briefing (/live_fact_check POST & /verify/live POST)."""
     data = request.get_json(silent=True)
-    if not data or 'claim' not in data:
-        return {"error": "Missing claim text or URL."}, 400
+    if not data:
+        query_raw = (request.form.get('query') or request.form.get('claim') or '').strip()
+        timeframe = (request.form.get('timeframe') or '').strip() or None
+    else:
+        query_raw = str(data.get('query') if data.get('query') is not None else data.get('claim', '')).strip()
+        timeframe = (data.get('timeframe') or '').strip() or None
 
-    claim = str(data['claim']).strip()
-    if not claim:
-        return {"error": "Claim text cannot be empty."}, 400
+    if not query_raw:
+        return {"error": "Please enter a news topic, question, or public URL."}, 400
 
-    if len(claim) > MAX_CLAIM_CHARS:
+    if len(query_raw) > MAX_CLAIM_CHARS:
         return {
             "error": (
                 f"Input exceeds the {MAX_CLAIM_CHARS:,}-character limit "
-                f"(received {len(claim):,} characters). Please shorten your claim."
+                f"(received {len(query_raw):,} characters). Please shorten your search."
             )
         }, 400
 
@@ -682,97 +679,92 @@ def verify_live():
     if not allowed:
         return {
             "error": (
-                f"Rate limit exceeded: max {RATE_LIMIT_MAX_REQUESTS} checks per "
+                f"Rate limit exceeded: max {RATE_LIMIT_MAX_REQUESTS} searches per "
                 f"{RATE_LIMIT_WINDOW_SECONDS // 60} minutes. Please retry in {retry_after}s."
             ),
             "retry_after_seconds": retry_after,
         }, 429
 
-    # Execute RAG Pipeline safely
-    from live_search import fact_check_claim, UnsafeUrlError
+    from live_search import live_news_briefing, UnsafeUrlError
     try:
-        result = fact_check_claim(claim)
+        result = live_news_briefing(query_raw, timeframe=timeframe)
     except UnsafeUrlError as ue:
         return {"error": str(ue)}, 400
     except Exception as exc:
-        print(f"[verify_live] Verification error: {exc}")
-        return {"error": "Live verification encountered a temporary issue. Please try again shortly."}, 500
+        print(f"[live_search] Briefing error: {exc}")
+        return {"error": "Live news briefing encountered a temporary issue. Please retry shortly."}, 500
 
     record_id = str(uuid.uuid4())
-    raw_articles = result.get("raw_articles", [])
-    claim_sha256 = result.get("claim_sha256") or hashlib.sha256(claim.encode("utf-8")).hexdigest()
-    verified_at_utc = result.get("verified_at_utc") or ""
-    verified_at_ist = result.get("verified_at_ist") or ""
+    query_sha256 = result.get("query_sha256") or hashlib.sha256(query_raw.encode("utf-8")).hexdigest()
+    sources = result.get("sources", [])
 
     metadata = {
-        "supporting_sources": raw_articles if raw_articles else result.get("supporting_sources", []),
-        "reasoning": result.get("summary") or result.get("reasoning", ""),
-        "mode": result.get("mode", "offline_fallback"),
-        "offline_fallback": bool(result.get("offline_fallback", False)),
+        "supporting_sources": sources,
+        "reasoning": result.get("overview", ""),
+        "bulletins": result.get("bulletins", []),
+        "timeframe": result.get("timeframe", "any"),
+        "mode": result.get("mode", "briefing_feed_fallback"),
+        "ai_fallback": bool(result.get("ai_fallback", False)),
         "cached": bool(result.get("cached", False)),
-        "viral_risk": result.get("viral_risk", "Low"),
-        "out_of_context_date": bool(result.get("out_of_context_date", False)),
-        "whats_true": result.get("whats_true", ""),
-        "whats_false_or_missing": result.get("whats_false_or_missing", ""),
-        "atomic_claims": result.get("atomic_claims", []),
-        "source_stances": result.get("source_stances", []),
         "url_info": result.get("url_info"),
         "extracted_query": result.get("extracted_query", ""),
         "channel_stats": result.get("channel_stats", {}),
-        "claim_sha256": claim_sha256,
-        "verified_at_utc": verified_at_utc,
-        "verified_at_ist": verified_at_ist,
-        "channels_checked": result.get("channels_checked", 10),
+        "claim_sha256": query_sha256,
+        "retrieved_at_utc": result.get("retrieved_at_utc", ""),
+        "retrieved_at_ist": result.get("retrieved_at_ist", ""),
     }
 
     record_data = {
         'record_id': record_id,
-        'analysis_type': 'Live Web RAG Verification',
-        'input_name': claim[:50] + "..." if len(claim) > 50 else claim,
+        'analysis_type': 'Live News Briefing',
+        'input_name': query_raw[:50] + "..." if len(query_raw) > 50 else query_raw,
         'file_type': 'url' if result.get('url_info') else 'text',
-        'file_size': len(claim),
-        'sha256_hash': claim_sha256,
+        'file_size': len(query_raw),
+        'sha256_hash': query_sha256,
         'perceptual_hash': None,
-        'result': result.get('verdict') or result.get('verification_status', 'Unverified / Insufficient Evidence'),
-        'confidence': result.get('confidence', result.get('confidence_score', 0)),
+        'result': f"Briefing ({len(sources)} Live Sources)",
+        'confidence': 100.0 if sources else 0.0,
         'metadata_json': json.dumps(metadata),
-        'fact_check_info': result.get('summary') or result.get('reasoning', '')
+        'fact_check_info': result.get("overview", ""),
     }
 
     try:
         save_record(record_data)
     except Exception as db_err:
-        print(f"[verify_live] Non-fatal DB save note: {db_err}")
+        print(f"[live_search] Non-fatal DB save note: {db_err}")
 
     return {
-        "verdict": result.get("verdict") or result.get("verification_status"),
-        "verification_status": result.get("verification_status"),
-        "confidence": result.get("confidence", result.get("confidence_score", 0)),
-        "confidence_score": result.get("confidence_score", 0),
-        "viral_risk": result.get("viral_risk", "Low"),
-        "out_of_context_date": bool(result.get("out_of_context_date", False)),
-        "whats_true": result.get("whats_true", ""),
-        "whats_false_or_missing": result.get("whats_false_or_missing", ""),
-        "atomic_claims": result.get("atomic_claims", []),
-        "summary": result.get("summary") or result.get("reasoning", ""),
-        "reasoning": result.get("reasoning", ""),
-        "source_stances": result.get("source_stances", []),
-        "supporting_sources": result.get("supporting_sources", []),
-        "raw_articles": raw_articles,
+        "query": result.get("query", query_raw),
         "extracted_query": result.get("extracted_query", ""),
-        "claim_sha256": claim_sha256,
-        "verified_at_utc": verified_at_utc,
-        "verified_at_ist": verified_at_ist,
-        "url_info": result.get("url_info"),
+        "timeframe": result.get("timeframe", "any"),
+        "overview": result.get("overview", ""),
+        "bulletins": result.get("bulletins", []),
+        "sources": sources,
         "channel_stats": result.get("channel_stats", {}),
-        "mode": result.get("mode", "offline_fallback"),
-        "offline_fallback": bool(result.get("offline_fallback", False)),
+        "url_info": result.get("url_info"),
+        "retrieved_at_utc": result.get("retrieved_at_utc", ""),
+        "retrieved_at_ist": result.get("retrieved_at_ist", ""),
+        "query_sha256": query_sha256,
+        "mode": result.get("mode", "briefing_feed_fallback"),
+        "ai_fallback": bool(result.get("ai_fallback", False)),
         "cached": bool(result.get("cached", False)),
-        "channels_checked": result.get("channels_checked", 10),
         "record_id": record_id,
         "report_url": url_for('report', record_id=record_id),
-        "ai_disabled": result.get("ai_disabled", False),
     }
+
+
+@app.route('/live_fact_check', methods=['GET', 'POST'])
+@login_required
+def live_fact_check_ui():
+    if request.method == 'POST':
+        return _run_live_news_briefing_endpoint()
+    return render_template('live_search.html')
+
+
+@app.route('/verify/live', methods=['POST'])
+@login_required
+def verify_live():
+    return _run_live_news_briefing_endpoint()
 
 @app.route('/origin_trace', methods=['GET'])
 @login_required
