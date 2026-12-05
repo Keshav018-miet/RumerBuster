@@ -660,12 +660,19 @@ def _run_live_news_briefing_endpoint():
     if not data:
         query_raw = (request.form.get('query') or request.form.get('claim') or '').strip()
         timeframe = (request.form.get('timeframe') or '').strip() or None
+        category = (request.form.get('category') or '').strip() or None
+        subtopic = (request.form.get('subtopic') or '').strip() or None
+        favorites = []
     else:
         query_raw = str(data.get('query') if data.get('query') is not None else data.get('claim', '')).strip()
         timeframe = (data.get('timeframe') or '').strip() or None
+        category = (data.get('category') or '').strip() or None
+        subtopic = (data.get('subtopic') or '').strip() or None
+        raw_favs = data.get('favorites')
+        favorites = [str(f).strip() for f in raw_favs] if isinstance(raw_favs, list) else []
 
-    if not query_raw:
-        return {"error": "Please enter a news topic, question, or public URL."}, 400
+    if not query_raw and not (category or subtopic or favorites):
+        return {"error": "Please enter a news topic, question, or select a category."}, 400
 
     if len(query_raw) > MAX_CLAIM_CHARS:
         return {
@@ -687,15 +694,22 @@ def _run_live_news_briefing_endpoint():
 
     from live_search import live_news_briefing, UnsafeUrlError
     try:
-        result = live_news_briefing(query_raw, timeframe=timeframe)
+        result = live_news_briefing(
+            query_raw,
+            timeframe=timeframe,
+            category=category,
+            subtopic=subtopic,
+            favorites=favorites,
+        )
     except UnsafeUrlError as ue:
         return {"error": str(ue)}, 400
     except Exception as exc:
         print(f"[live_search] Briefing error: {exc}")
         return {"error": "Live news briefing encountered a temporary issue. Please retry shortly."}, 500
 
+    topic_label = result.get("display_topic") or query_raw or (category or "Live News")
     record_id = str(uuid.uuid4())
-    query_sha256 = result.get("query_sha256") or hashlib.sha256(query_raw.encode("utf-8")).hexdigest()
+    query_sha256 = result.get("query_sha256") or hashlib.sha256(topic_label.encode("utf-8")).hexdigest()
     sources = result.get("sources", [])
 
     metadata = {
@@ -703,6 +717,8 @@ def _run_live_news_briefing_endpoint():
         "reasoning": result.get("overview", ""),
         "bulletins": result.get("bulletins", []),
         "timeframe": result.get("timeframe", "any"),
+        "category": result.get("category", "All"),
+        "subtopic": result.get("subtopic", ""),
         "mode": result.get("mode", "briefing_feed_fallback"),
         "ai_fallback": bool(result.get("ai_fallback", False)),
         "cached": bool(result.get("cached", False)),
@@ -717,9 +733,9 @@ def _run_live_news_briefing_endpoint():
     record_data = {
         'record_id': record_id,
         'analysis_type': 'Live News Briefing',
-        'input_name': query_raw[:50] + "..." if len(query_raw) > 50 else query_raw,
+        'input_name': topic_label[:50] + "..." if len(topic_label) > 50 else topic_label,
         'file_type': 'url' if result.get('url_info') else 'text',
-        'file_size': len(query_raw),
+        'file_size': len(topic_label),
         'sha256_hash': query_sha256,
         'perceptual_hash': None,
         'result': f"Briefing ({len(sources)} Live Sources)",
@@ -734,9 +750,13 @@ def _run_live_news_briefing_endpoint():
         print(f"[live_search] Non-fatal DB save note: {db_err}")
 
     return {
-        "query": result.get("query", query_raw),
+        "query": result.get("query", topic_label),
+        "display_topic": topic_label,
         "extracted_query": result.get("extracted_query", ""),
         "timeframe": result.get("timeframe", "any"),
+        "category": result.get("category", "All"),
+        "subtopic": result.get("subtopic", ""),
+        "inferred_category": bool(result.get("inferred_category", False)),
         "overview": result.get("overview", ""),
         "bulletins": result.get("bulletins", []),
         "sources": sources,

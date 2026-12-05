@@ -3158,6 +3158,188 @@ input, textarea, select {
     color: #FFFFFF;
 }
 
+/* Single-Row Horizontally Scrollable Category Strip */
+.rb-cat-strip {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding: 0.75rem 0 0.25rem;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.rb-cat-strip::-webkit-scrollbar {
+    display: none;
+}
+
+.rb-cat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.38rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.81rem;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.rb-cat-chip:hover {
+    color: var(--text-primary);
+    border-color: var(--border-hover);
+}
+
+.rb-cat-chip.is-active {
+    background: var(--text-primary);
+    border-color: var(--text-primary);
+    color: var(--surface);
+}
+
+.rb-cat-chip.is-taste {
+    border-style: dashed;
+}
+
+.rb-cat-chip.is-taste.has-tastes {
+    border-style: solid;
+}
+
+.rb-cat-chip.is-taste.is-active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+}
+
+.rb-subtopic-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    margin-top: 0.5rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--border);
+}
+
+.rb-subtopic-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-right: 0.2rem;
+}
+
+.rb-subtopic-pill {
+    padding: 0.24rem 0.68rem;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.77rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.rb-subtopic-pill:hover {
+    color: var(--text-primary);
+    background: var(--surface-subtle);
+}
+
+.rb-subtopic-pill.is-active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.rb-toolbar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.85rem;
+}
+
+.rb-toolbar-row .rb-timeframe-row {
+    margin-top: 0;
+}
+
+.rb-personalize-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.34rem 0.75rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-subtle);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.79rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+}
+
+.rb-personalize-btn:hover,
+.rb-personalize-btn[aria-expanded="true"] {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.rb-personalize-panel {
+    margin-top: 0.85rem;
+    padding: 0.9rem 1rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-subtle);
+}
+
+.rb-personalize-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.65rem;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.rb-taste-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.rb-taste-option {
+    padding: 0.3rem 0.72rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.79rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.rb-taste-option.is-selected {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+}
+
 .rb-briefing-hero-card {
     background: var(--surface);
     border: 1px solid var(--border);

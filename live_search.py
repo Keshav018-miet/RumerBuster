@@ -836,30 +836,238 @@ def _fetch_briefing_gdelt(query: str, timeframe: str, limit: int = 12) -> list:
     return results
 
 
-def fetch_fresh_news_articles(query: str, timeframe: str = None, timeout_budget: float = 4.0, max_articles: int = 12) -> dict:
+BRIEFING_CATEGORY_CONFIG = {
+    "All": {
+        "query": "India world breaking news headlines",
+        "persona": "General Reader: highlight the top high-impact national and international events chronologically.",
+        "subtopics": {},
+        "keywords": (),
+    },
+    "Defense & Security": {
+        "query": "India defence military security Ministry of Defence",
+        "persona": "Defense & Security Analyst: highlight military deployments, procurement deals, joint exercises, DRDO/HAL tests, and strategic security policy.",
+        "subtopics": {
+            "All Defense": "India defence military security Ministry of Defence",
+            "Indian Army/Navy/IAF": "Indian Army Indian Navy Indian Air Force IAF defence operations",
+            "DRDO & Tech": "DRDO HAL missile defence technology indigenous India",
+            "Global Defense": "global defense NATO Pentagon military security defense procurement",
+        },
+        "keywords": ("defense", "defence", "military", "army", "navy", "iaf", "air force", "drdo", "missile", "hal", "tejas", "pentagon", "nato", "border", "security"),
+    },
+    "Sports": {
+        "query": "India sports cricket football hockey badminton match results",
+        "persona": "Sports Desk Reader: highlight live match results, final scores, upcoming fixtures, tournament standings, and standout player performances.",
+        "subtopics": {
+            "All Sports": "India sports cricket football hockey badminton tournament match",
+            "Cricket": "India cricket BCCI IPL test match ODI T20 score",
+            "Football": "football ISL FIFA Premier League Champions League match result",
+            "Hockey": "Indian hockey Hockey India FIH Pro League match result",
+            "Badminton": "Indian badminton BWF PV Sindhu Lakshya Sen Satwik Chirag",
+        },
+        "keywords": ("sports", "cricket", "ipl", "bcci", "football", "fifa", "isl", "premier league", "hockey", "fih", "badminton", "bwf", "tennis", "olympics", "match", "tournament"),
+    },
+    "Tech & AI": {
+        "query": "technology artificial intelligence cybersecurity AI chips startups",
+        "persona": "Tech & AI Reader: highlight model releases, developer tools, semiconductor news, cybersecurity advisories, and major tech policy shifts.",
+        "subtopics": {
+            "All Tech & AI": "technology artificial intelligence cybersecurity AI startups",
+            "Artificial Intelligence": "artificial intelligence LLM Gemini OpenAI AI models",
+            "Cybersecurity": "cybersecurity data breach vulnerability zero-day CERT-In",
+            "Startups & Chips": "semiconductors chips startups SaaS cloud India tech",
+        },
+        "keywords": ("ai", "artificial intelligence", "llm", "tech", "technology", "cybersecurity", "cyber", "hack", "breach", "chip", "semiconductor", "startup", "software", "gemini", "openai"),
+    },
+    "Business": {
+        "query": "India business economy RBI Sensex Nifty corporate markets",
+        "persona": "Business & Markets Reader: highlight market movements, RBI monetary policy signals, inflation/GDP data, corporate earnings, and M&A deals.",
+        "subtopics": {
+            "All Business": "India business economy RBI Sensex Nifty markets",
+            "Markets & Sensex": "Sensex Nifty BSE NSE stock market rupee rally",
+            "RBI & Economy": "RBI monetary policy repo rate inflation GDP India economy",
+            "Deals & Earnings": "corporate earnings IPO merger acquisition investment India",
+        },
+        "keywords": ("business", "economy", "rbi", "sensex", "nifty", "stock", "market", "gdp", "inflation", "ipo", "bank", "repo rate", "earnings", "rupee"),
+    },
+    "World": {
+        "query": "world news geopolitics diplomacy international summit",
+        "persona": "International Affairs Reader: highlight diplomatic summits, geopolitical shifts, treaties, elections, and major cross-border developments.",
+        "subtopics": {
+            "All World": "world news geopolitics diplomacy international developments",
+            "Geopolitics": "geopolitics diplomacy UN sanctions international security",
+            "Asia-Pacific": "Asia Pacific Indo-Pacific China Japan ASEAN news",
+            "US & Europe": "United States Europe EU UK foreign policy summit",
+        },
+        "keywords": ("world", "global", "geopolitics", "diplomacy", "un", "europe", "china", "russia", "ukraine", "middle east", "gaza", "us election", "summit"),
+    },
+    "Science & Space": {
+        "query": "ISRO NASA space mission science discovery research",
+        "persona": "Science & Space Reader: highlight rocket launches, ISRO/NASA mission milestones, peer-reviewed discoveries, and climate or biotech findings.",
+        "subtopics": {
+            "All Science & Space": "ISRO NASA space launch scientific discovery research",
+            "ISRO & Space": "ISRO Gaganyaan Chandrayaan Aditya NASA SpaceX launch",
+            "Climate & Earth": "climate change weather science glacier monsoon study",
+            "Health & Biotech": "medical research biotech vaccine genome clinical breakthrough",
+        },
+        "keywords": ("science", "space", "isro", "nasa", "spacex", "rocket", "satellite", "moon", "mars", "chandrayaan", "gaganyaan", "climate", "biotech", "discovery"),
+    },
+    "Weather & Travel": {
+        "query": "India weather IMD snowfall rainfall highway flight travel advisory",
+        "persona": "Weather & Travel Reader: highlight current IMD alerts, snowfall/rain conditions, road and highway closures, flight delays, and official travel advisories.",
+        "subtopics": {
+            "All Weather & Travel": "India weather IMD snowfall rain highway flight advisory",
+            "IMD & Snowfall": "IMD weather alert snowfall cold wave heatwave rain India",
+            "Highways & Flights": "highway road closure landslide flight delay airport advisory India",
+            "Travel Advisories": "travel advisory railway train delay tourism Manali Shimla Kashmir",
+        },
+        "keywords": ("weather", "imd", "snowfall", "snow", "rain", "monsoon", "cyclone", "flood", "heatwave", "manali", "shimla", "rohtang", "atal tunnel", "highway", "road", "flight", "train", "travel", "airport"),
+    },
+}
+
+
+def resolve_briefing_routing(
+    query: str,
+    explicit_category: str = None,
+    explicit_subtopic: str = None,
+    favorites: list = None,
+) -> dict:
+    """
+    Resolves category, subtopic, search query strings, and Gemini persona instructions.
+    Supports 'My Taste' multi-favorite blending and automatic category inference from free-form questions.
+    """
+    raw_q = (query or "").strip()
+    cat = (explicit_category or "").strip()
+    sub = (explicit_subtopic or "").strip()
+
+    valid_cats = [k for k in BRIEFING_CATEGORY_CONFIG.keys() if k != "All"]
+    clean_favs = [c for c in (favorites or []) if c in valid_cats][:3]
+
+    # 1. My Taste personalized multi-category briefing
+    if cat == "My Taste" and clean_favs:
+        sub_queries = []
+        personas = []
+        for fav in clean_favs:
+            cfg = BRIEFING_CATEGORY_CONFIG[fav]
+            fav_q = cfg["query"]
+            if raw_q:
+                eq = extract_briefing_query(raw_q)
+                fav_q = f"{eq} {fav.split('&')[0].strip()}".strip() if eq else fav_q
+            sub_queries.append((fav, fav_q))
+            personas.append(cfg["persona"])
+        display_label = raw_q or f"My Taste ({', '.join(clean_favs)})"
+        return {
+            "category": "My Taste",
+            "subtopic": ", ".join(clean_favs),
+            "favorites": clean_favs,
+            "search_queries": sub_queries,
+            "primary_query": raw_q or " ".join(clean_favs),
+            "display_topic": display_label,
+            "persona": "Personalized Multi-Topic Briefing blending user's selected interests ("
+            + "; ".join(personas)
+            + "). Tag or focus highlights clearly around those interests.",
+            "inferred": False,
+        }
+
+    inferred = False
+    if not cat or cat not in BRIEFING_CATEGORY_CONFIG or (cat == "All" and raw_q):
+        q_low = raw_q.lower()
+        # Infer best matching category + subtopic from free-form question
+        best_cat = None
+        best_score = 0
+        for cname, cfg in BRIEFING_CATEGORY_CONFIG.items():
+            if cname == "All":
+                continue
+            score = sum(1 for kw in cfg["keywords"] if kw in q_low)
+            if score > best_score:
+                best_score = score
+                best_cat = cname
+        if best_cat and best_score >= 1:
+            cat = best_cat
+            inferred = True
+        elif not cat or cat not in BRIEFING_CATEGORY_CONFIG:
+            cat = "All"
+
+    cfg = BRIEFING_CATEGORY_CONFIG[cat]
+    sub_map = cfg.get("subtopics") or {}
+    if sub not in sub_map:
+        sub = ""
+        if inferred and sub_map and raw_q:
+            q_low = raw_q.lower()
+            for sname, squery in sub_map.items():
+                if sname.startswith("All "):
+                    continue
+                if any(tok in q_low for tok in sname.lower().replace("/", " ").split() if len(tok) >= 3):
+                    sub = sname
+                    break
+
+    if raw_q:
+        eq = extract_briefing_query(raw_q)
+        search_q = eq or (sub_map.get(sub) if sub else cfg["query"])
+        display_topic = raw_q
+    else:
+        search_q = sub_map.get(sub) if sub else cfg["query"]
+        display_topic = f"{cat} — {sub}" if sub and not sub.startswith("All ") else cat
+
+    return {
+        "category": cat,
+        "subtopic": sub,
+        "favorites": clean_favs,
+        "search_queries": [(cat, search_q)],
+        "primary_query": search_q,
+        "display_topic": display_topic,
+        "persona": cfg["persona"],
+        "inferred": inferred,
+    }
+
+
+def fetch_fresh_news_articles(
+    query: str,
+    timeframe: str = None,
+    timeout_budget: float = 4.0,
+    max_articles: int = 12,
+    category: str = None,
+    subtopic: str = None,
+    favorites: list = None,
+) -> dict:
     """
     Freshness-first concurrent fetch across Google News RSS (IN & Global),
     GDELT 2.0 DOC API, and PIB Press Releases RSS (4s max timeout per source).
+    Supports category/subtopic routing and 'My Taste' multi-favorite queries.
     Deduplicates by URL/headline, sorts newest-first, and keeps top 10-12 articles.
     """
     from ml_model import _parse_article_date
 
     resolved_tf = resolve_briefing_timeframe(query, timeframe)
-    search_query = extract_briefing_query(query)
+    routing = resolve_briefing_routing(
+        query,
+        explicit_category=category,
+        explicit_subtopic=subtopic,
+        favorites=favorites,
+    )
+    query_pairs = routing["search_queries"]
+    search_query = routing["primary_query"]
     if not search_query:
         return {
             "query": "",
             "timeframe": resolved_tf,
+            "routing": routing,
             "articles": [],
             "channel_stats": {},
         }
 
-    tasks = [
-        ("Google News (IN)", lambda: _fetch_briefing_google_rss(search_query, resolved_tf, edition="IN", limit=10)),
-        ("Google News (Global)", lambda: _fetch_briefing_google_rss(search_query, resolved_tf, edition="GLOBAL", limit=6)),
-        ("GDELT", lambda: _fetch_briefing_gdelt(search_query, resolved_tf, limit=12)),
-        ("PIB", lambda: fetch_pib_rss(search_query, limit=6)),
-    ]
+    tasks = []
+    if len(query_pairs) > 1:
+        # My Taste multi-category parallel fetch (stays strictly within 4s budget)
+        for fav_name, fav_q in query_pairs[:3]:
+            tasks.append((f"Google News ({fav_name})", lambda fq=fav_q: _fetch_briefing_google_rss(fq, resolved_tf, edition="IN", limit=6)))
+            tasks.append((f"GDELT ({fav_name})", lambda fq=fav_q: _fetch_briefing_gdelt(fq, resolved_tf, limit=6)))
+        tasks.append(("PIB", lambda: fetch_pib_rss(search_query, limit=5)))
+    else:
+        tasks = [
+            ("Google News (IN)", lambda: _fetch_briefing_google_rss(search_query, resolved_tf, edition="IN", limit=10)),
+            ("Google News (Global)", lambda: _fetch_briefing_google_rss(search_query, resolved_tf, edition="GLOBAL", limit=6)),
+            ("GDELT", lambda: _fetch_briefing_gdelt(search_query, resolved_tf, limit=12)),
+            ("PIB", lambda: fetch_pib_rss(search_query, limit=6)),
+        ]
 
     stats = {
         name: {"hits": 0, "latency_ms": 0, "status": "checked"}
@@ -872,7 +1080,7 @@ def fetch_fresh_news_articles(query: str, timeframe: str = None, timeout_budget:
         return res, int((time.perf_counter() - t0) * 1000)
 
     raw_articles = []
-    executor = ThreadPoolExecutor(max_workers=len(tasks))
+    executor = ThreadPoolExecutor(max_workers=min(6, len(tasks)))
     try:
         future_map = {executor.submit(_run_timed, fn): name for name, fn in tasks}
         done, not_done = wait(list(future_map.keys()), timeout=float(timeout_budget))
@@ -900,7 +1108,8 @@ def fetch_fresh_news_articles(query: str, timeframe: str = None, timeout_budget:
     seen_urls = set()
     seen_titles = set()
     deduped = []
-    q_tokens = set(re.findall(r"[a-z0-9]+", search_query.lower())) - STOPWORDS
+    all_q_str = " ".join(q for _, q in query_pairs)
+    q_tokens = set(re.findall(r"[a-z0-9]+", all_q_str.lower())) - STOPWORDS
     tier_weight = {
         "Official / Fact-Check": 3,
         "Trusted News": 2,
@@ -938,13 +1147,11 @@ def fetch_fresh_news_articles(query: str, timeframe: str = None, timeout_budget:
         }
         deduped.append(clean_item)
 
-    # Filter out obviously irrelevant items when query terms exist and enough matches exist
     if q_tokens:
         matched = [a for a in deduped if a["_sort_rel"] >= 1]
         if len(matched) >= 5:
             deduped = matched
 
-    # Sort newest-first, breaking timestamp ties by relevance and source credibility tier
     deduped.sort(
         key=lambda a: (a["_sort_ts"], a["_sort_rel"], a["_sort_tier"]),
         reverse=True,
@@ -965,19 +1172,35 @@ def fetch_fresh_news_articles(query: str, timeframe: str = None, timeout_budget:
     return {
         "query": search_query,
         "timeframe": resolved_tf,
+        "routing": routing,
         "articles": top_articles,
         "channel_stats": stats,
     }
 
 
-def _generate_briefing_with_gemini(user_query: str, timeframe: str, articles: list, dates: dict, timeout_budget: float = 3.2):
+def _generate_briefing_with_gemini(
+    user_query: str,
+    timeframe: str,
+    articles: list,
+    dates: dict,
+    timeout_budget: float = 3.2,
+    routing: dict = None,
+):
     """
     Uses Gemini 2.5 Flash to synthesize retrieved live articles into a strict JSON
-    news briefing (`overview` + 5-10 sourced `bulletins`), strictly grounded in URLs retrieved.
+    news briefing (`overview` + 5-10 sourced `bulletins`), tailored to the reader's
+    category/subtopic persona and strictly grounded in retrieved URLs.
     """
     wait_limit = float(timeout_budget)
     if not ai_client or not types or not articles or wait_limit < 0.8:
         return None
+
+    routing = routing or {}
+    cat_label = routing.get("category") or "All"
+    sub_label = routing.get("subtopic") or ""
+    persona = routing.get("persona") or BRIEFING_CATEGORY_CONFIG["All"]["persona"]
+    topic_label = routing.get("display_topic") or user_query
+    cat_context = f"{cat_label} ({sub_label})" if sub_label else cat_label
 
     tf_label = {"24h": "Last 24 hours", "7d": "Last 7 days", "any": "Latest available coverage"}.get(timeframe, "Latest")
     article_lines = []
@@ -996,14 +1219,16 @@ def _generate_briefing_with_gemini(user_query: str, timeframe: str, articles: li
     prompt = f"""You are RumorBuster Live News Briefing Engine.
 Today's Reference Date: {dates['ist_str']} ({dates['utc_str']})
 Requested Timeframe: {tf_label}
-User Query / Topic: {user_query}
+Category / Focus: {cat_context}
+Reader Persona Guidance: {persona}
+User Query / Topic: {topic_label}
 
 Retrieved Live News Articles (sorted newest-first):
 {articles_block}
 
 Instructions:
-1. Write a concise 2-3 sentence `overview` directly answering the user's question based ONLY on the retrieved articles above. Do NOT judge True/Fake and do NOT invent external facts.
-2. Produce between 5 and 10 key `bulletins` covering the most important, distinct updates from the retrieved articles (or as many as exist if fewer than 5 articles were retrieved).
+1. Write a concise 2-3 sentence `overview` tailored to the Reader Persona Guidance above, directly answering the user's question/topic based ONLY on the retrieved articles. Do NOT judge True/Fake and do NOT invent external facts.
+2. Produce between 5 and 10 key `bulletins` covering the most important, distinct updates tailored to this category (or as many as exist if fewer than 5 articles were retrieved).
 3. For every bulletin object provide:
    - `headline`: short, scannable title
    - `summary`: 1-2 sentence factual takeaway strictly from the article
@@ -1165,13 +1390,21 @@ def _build_feed_fallback_briefing(user_query: str, timeframe: str, articles: lis
     }
 
 
-def live_news_briefing(query: str, timeframe: str = None, use_cache: bool = True) -> dict:
+def live_news_briefing(
+    query: str,
+    timeframe: str = None,
+    use_cache: bool = True,
+    category: str = None,
+    subtopic: str = None,
+    favorites: list = None,
+) -> dict:
     """
-    Unified Real-Time News Briefing Pipeline for Live Search:
-    - Accepts a topic, natural-language question, or public http(s):// URL
-    - Resolves timeframe ('24h', '7d', 'any', auto-defaulting to '24h' on freshness cues)
+    Unified Real-Time Category & Taste-Aware News Briefing Pipeline for Live Search:
+    - Accepts a topic, free-form question, public URL, or category/subtopic chip
+    - Supports 'My Taste' multi-favorite personalization across 2-3 categories
+    - Resolves timeframe ('24h', '7d', 'any') and infers category from free-form text
     - Fetches newest deduplicated articles concurrently across Google News RSS, GDELT, PIB (<=4s/source)
-    - Generates an evidence-grounded overview + 5-10 sourced bulletins via Gemini 2.5 Flash
+    - Generates persona-tailored overview + 5-10 sourced bulletins via Gemini 2.5 Flash
       with an automatic RSS/GDELT headline fallback if Gemini is unavailable.
     """
     from ml_model import _get_current_dates
@@ -1182,8 +1415,20 @@ def live_news_briefing(query: str, timeframe: str = None, use_cache: bool = True
         if not safe:
             raise UnsafeUrlError(reason)
 
+    routing_preview = resolve_briefing_routing(
+        raw_input,
+        explicit_category=category,
+        explicit_subtopic=subtopic,
+        favorites=favorites,
+    )
     resolved_tf = resolve_briefing_timeframe(raw_input, timeframe)
-    cache_key = CLAIM_VERIFICATION_CACHE.make_key(raw_input, resolved_tf, scope="live_briefing")
+    scope_tag = "|".join([
+        resolved_tf,
+        routing_preview["category"],
+        routing_preview["subtopic"],
+        ",".join(sorted(routing_preview["favorites"])),
+    ])
+    cache_key = CLAIM_VERIFICATION_CACHE.make_key(raw_input or routing_preview["display_topic"], scope_tag, scope="live_briefing")
     if use_cache:
         cached_hit = CLAIM_VERIFICATION_CACHE.get(cache_key)
         if cached_hit is not None:
@@ -1205,22 +1450,28 @@ def live_news_briefing(query: str, timeframe: str = None, use_cache: bool = True
         timeframe=resolved_tf,
         timeout_budget=search_budget,
         max_articles=12,
+        category=category,
+        subtopic=subtopic,
+        favorites=favorites,
     )
 
     articles = fetch_res["articles"]
+    routing = fetch_res["routing"]
     extracted_query = fetch_res["query"]
     channel_stats = fetch_res["channel_stats"]
     dates = _get_current_dates()
-    query_sha256 = hashlib.sha256(raw_input.encode("utf-8")).hexdigest()
+    display_topic = routing["display_topic"]
+    query_sha256 = hashlib.sha256((raw_input or display_topic).encode("utf-8")).hexdigest()
 
     if articles:
         ai_budget = max(0.0, deadline - time.monotonic() - 0.15)
         gemini_out = _generate_briefing_with_gemini(
-            raw_input,
+            display_topic,
             resolved_tf,
             articles,
             dates,
             timeout_budget=ai_budget,
+            routing=routing,
         )
         if gemini_out is not None:
             mode = "briefing_live"
@@ -1229,11 +1480,11 @@ def live_news_briefing(query: str, timeframe: str = None, use_cache: bool = True
         else:
             mode = "briefing_feed_fallback"
             ai_fallback = True
-            briefing_data = _build_feed_fallback_briefing(raw_input, resolved_tf, articles, dates)
+            briefing_data = _build_feed_fallback_briefing(display_topic, resolved_tf, articles, dates)
     else:
         mode = "no_results"
         ai_fallback = True
-        briefing_data = _build_feed_fallback_briefing(raw_input, resolved_tf, [], dates)
+        briefing_data = _build_feed_fallback_briefing(display_topic, resolved_tf, [], dates)
 
     sources_clean = [
         {
@@ -1248,9 +1499,13 @@ def live_news_briefing(query: str, timeframe: str = None, use_cache: bool = True
     ]
 
     payload = {
-        "query": raw_input,
+        "query": raw_input or display_topic,
+        "display_topic": display_topic,
         "extracted_query": extracted_query,
         "timeframe": resolved_tf,
+        "category": routing["category"],
+        "subtopic": routing["subtopic"],
+        "inferred_category": bool(routing["inferred"]),
         "overview": briefing_data["overview"],
         "bulletins": briefing_data["bulletins"],
         "sources": sources_clean,
