@@ -1,103 +1,149 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<section class="rb-hero">
+<section class="rb-public-hero" aria-label="RumorBuster Introduction">
     <div class="rb-hero-eyebrow">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
             <path d="m9 12 2 2 4-4"/>
         </svg>
-        <span>Public Verification &amp; Digital Forensics</span>
+        <span>Multi-Channel Verification &amp; Media Forensics</span>
     </div>
-    <h1 class="rb-hero-title">Verify Before You Share</h1>
-    <p class="rb-hero-subtitle">Cross-check breaking claims in seconds with multi-channel live news RAG, fact-checker consensus, and cryptographic media forensics.</p>
 
-    <form class="rb-quick-verify-form" method="GET" action="{{ url_for('news_analysis') }}">
-        <input type="text" name="q" class="rb-quick-verify-input" maxlength="3000" placeholder="Paste a headline, WhatsApp forward, or https:// article URL..." aria-label="Claim or article URL to verify">
-        <button type="submit" class="btn">Verify News</button>
-    </form>
+    <h1 class="rb-public-hero-title">RumorBuster</h1>
+    <p class="rb-public-hero-subtitle">
+        Real-time multi-channel rumor verification grounded in live newsrooms and global fact-checkers.<br>
+        Inspect suspicious claims, URLs, images, and videos with verifiable SHA-256 chain of custody.
+    </p>
 
-    <div class="rb-hero-actions">
-        <a href="{{ url_for('news_analysis') }}" class="btn">Launch News Verification</a>
-        <a href="{{ url_for('overview') }}" class="btn btn-secondary">Architecture Overview</a>
+    <div class="rb-public-hero-actions">
+        <a href="{{ url_for('login') }}" class="btn btn-large">Sign In</a>
+        <a href="{{ url_for('register') }}" class="btn btn-large btn-secondary">Create Account</a>
+    </div>
+
+    <a href="#how-it-works" class="rb-scroll-cue" aria-label="Scroll to How RumorBuster Works">
+        <span>See how verification works</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"/>
+        </svg>
+    </a>
+</section>
+
+<section id="how-it-works" class="rb-public-section" aria-labelledby="how-works-heading">
+    <div class="rb-section-head">
+        <span class="rb-section-kicker">Workflow</span>
+        <h2 id="how-works-heading">How RumorBuster Finds &amp; Verifies Rumors</h2>
+        <p>Every submission passes through parallel evidence retrieval and cryptographic integrity logging before a verdict is issued.</p>
+    </div>
+
+    <div class="rb-workflow-grid">
+        <div class="rb-workflow-card">
+            <span class="rb-step-badge">01</span>
+            <h3>Submit Claim, URL, or Media</h3>
+            <p>Paste a viral headline, WhatsApp forward, or public article URL, or upload an image, video clip, or file for inspection.</p>
+        </div>
+
+        <div class="rb-workflow-card">
+            <span class="rb-step-badge">02</span>
+            <h3>Parallel Cross-Check &amp; Forensics</h3>
+            <p>RumorBuster queries live news channels, fact-checkers, GDELT, PIB releases, Wayback archives, and computes forensic hashes.</p>
+        </div>
+
+        <div class="rb-workflow-card">
+            <span class="rb-step-badge">03</span>
+            <h3>Grounded Verdict &amp; Proof</h3>
+            <p>Receive an evidence-backed verdict with clickable source links, claim-by-claim stances, and a SHA-256 chain of custody.</p>
+        </div>
     </div>
 </section>
 
-<section class="rb-bento-grid" aria-label="Core Verification Modules">
-    <a href="{{ url_for('news_analysis') }}" class="rb-bento-card is-featured">
-        <div class="rb-bento-meta">
-            <div class="module-card-icon" style="margin-bottom: 0;">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>
-                    <path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>
-                </svg>
-            </div>
-            <span class="rb-bento-tag">LIVE RAG ENGINE</span>
-        </div>
-        <h3 class="module-card-title">Live News RAG</h3>
-        <p class="module-card-desc" style="margin-bottom: 0;">Decomposes claims and cross-checks Google News RSS, global fact-checkers, PIB, GDELT, and Wikipedia with evidence-grounded AI verdicts.</p>
-        <span class="rb-bento-link">Verify Claim &rarr;</span>
-    </a>
+<section class="rb-public-section" aria-labelledby="capabilities-heading">
+    <div class="rb-section-head">
+        <span class="rb-section-kicker">Platform Modules</span>
+        <h2 id="capabilities-heading">Core Capabilities</h2>
+        <p>Five integrated verification engines designed for rapid fact-checking and reproducible digital forensics.</p>
+    </div>
 
-    <a href="{{ url_for('image_analysis') }}" class="rb-bento-card">
-        <div class="rb-bento-meta">
-            <div class="module-card-icon" style="margin-bottom: 0;">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-                    <circle cx="8.5" cy="8.5" r="1.5"/>
-                    <polyline points="21 15 16 10 5 21"/>
-                </svg>
+    <div class="rb-bento-grid">
+        <article class="rb-bento-card is-featured rb-capability-card">
+            <div class="rb-bento-meta">
+                <div class="module-card-icon" style="margin-bottom: 0;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>
+                        <path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>
+                    </svg>
+                </div>
+                <span class="rb-bento-tag">LIVE RAG</span>
             </div>
-            <span class="rb-bento-tag">VISION / EXIF</span>
-        </div>
-        <h3 class="module-card-title">Deepfake &amp; Image Forensics</h3>
-        <p class="module-card-desc" style="margin-bottom: 0;">Inspects facial manipulation artifacts, extracts EXIF camera metadata, and generates perceptual hashes.</p>
-        <span class="rb-bento-link">Analyze Image &rarr;</span>
-    </a>
+            <h3 class="module-card-title">Live News &amp; URL Verification</h3>
+            <p class="module-card-desc" style="margin-bottom: 0;">Decomposes multi-sentence claims and cross-checks Google News RSS, Alt News, BoomLive, PIB, GDELT, and Wikipedia with source-cited verdicts.</p>
+        </article>
 
-    <a href="{{ url_for('video_analysis') }}" class="rb-bento-card">
-        <div class="rb-bento-meta">
-            <div class="module-card-icon" style="margin-bottom: 0;">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="2" y="4" width="15" height="16" rx="2"/>
-                    <path d="m17 8 5-3v14l-5-3z"/>
-                </svg>
+        <article class="rb-bento-card rb-capability-card">
+            <div class="rb-bento-meta">
+                <div class="module-card-icon" style="margin-bottom: 0;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                        <circle cx="8.5" cy="8.5" r="1.5"/>
+                        <polyline points="21 15 16 10 5 21"/>
+                    </svg>
+                </div>
+                <span class="rb-bento-tag">EXIF / VISION</span>
             </div>
-            <span class="rb-bento-tag">FRAME STREAM</span>
-        </div>
-        <h3 class="module-card-title">Video Analysis</h3>
-        <p class="module-card-desc" style="margin-bottom: 0;">Samples keyframes for synthetic face swaps, temporal discontinuities, and structural tampering cues.</p>
-        <span class="rb-bento-link">Analyze Video &rarr;</span>
-    </a>
+            <h3 class="module-card-title">Deepfake &amp; Image Forensics</h3>
+            <p class="module-card-desc" style="margin-bottom: 0;">Detects facial manipulation artifacts, inspects camera EXIF metadata, and computes perceptual image hashes.</p>
+        </article>
 
-    <a href="{{ url_for('origin_trace_ui') }}" class="rb-bento-card">
-        <div class="rb-bento-meta">
-            <div class="module-card-icon" style="margin-bottom: 0;">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10"/>
-                    <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
-                </svg>
+        <article class="rb-bento-card rb-capability-card">
+            <div class="rb-bento-meta">
+                <div class="module-card-icon" style="margin-bottom: 0;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="2" y="4" width="15" height="16" rx="2"/>
+                        <path d="m17 8 5-3v14l-5-3z"/>
+                    </svg>
+                </div>
+                <span class="rb-bento-tag">KEYFRAMES</span>
             </div>
-            <span class="rb-bento-tag">CDX / RDAP</span>
-        </div>
-        <h3 class="module-card-title">Origin Tracer</h3>
-        <p class="module-card-desc" style="margin-bottom: 0;">Pinpoints earliest Wayback Machine snapshots, ICANN domain registration age, and historical timelines.</p>
-        <span class="rb-bento-link">Trace Origin &rarr;</span>
-    </a>
+            <h3 class="module-card-title">Video Analysis</h3>
+            <p class="module-card-desc" style="margin-bottom: 0;">Samples video keyframes to surface synthetic face swaps, temporal artifacts, and structural tampering cues.</p>
+        </article>
 
-    <a href="{{ url_for('file_integrity') }}" class="rb-bento-card">
-        <div class="rb-bento-meta">
-            <div class="module-card-icon" style="margin-bottom: 0;">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                </svg>
+        <article class="rb-bento-card rb-capability-card">
+            <div class="rb-bento-meta">
+                <div class="module-card-icon" style="margin-bottom: 0;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"/>
+                        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+                    </svg>
+                </div>
+                <span class="rb-bento-tag">CDX / RDAP</span>
             </div>
-            <span class="rb-bento-tag">SHA-256</span>
-        </div>
-        <h3 class="module-card-title">File Integrity Check</h3>
-        <p class="module-card-desc" style="margin-bottom: 0;">Computes and compares SHA-256 cryptographic digests to prove evidence remains unaltered.</p>
-        <span class="rb-bento-link">Verify Integrity &rarr;</span>
-    </a>
+            <h3 class="module-card-title">Origin Tracing</h3>
+            <p class="module-card-desc" style="margin-bottom: 0;">Finds earliest Wayback Machine captures, ICANN domain registration age, and historical propagation timelines.</p>
+        </article>
+
+        <article class="rb-bento-card rb-capability-card">
+            <div class="rb-bento-meta">
+                <div class="module-card-icon" style="margin-bottom: 0;">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                    </svg>
+                </div>
+                <span class="rb-bento-tag">SHA-256</span>
+            </div>
+            <h3 class="module-card-title">File Integrity</h3>
+            <p class="module-card-desc" style="margin-bottom: 0;">Generates and compares cryptographic SHA-256 digests to prove digital files remain unmodified.</p>
+        </article>
+    </div>
+</section>
+
+<section class="rb-cta-banner" aria-label="Get Started">
+    <h2>Ready to verify?</h2>
+    <p>Create an account or sign in to run live multi-source checks and inspect media forensics.</p>
+    <div class="rb-public-hero-actions">
+        <a href="{{ url_for('register') }}" class="btn btn-large">Create Account</a>
+        <a href="{{ url_for('login') }}" class="btn btn-large btn-secondary">Sign In</a>
+    </div>
 </section>
 {% endblock %}

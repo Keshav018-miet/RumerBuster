@@ -220,6 +220,8 @@ def login_required(f):
 
 @app.route('/')
 def index():
+    if session.get('user_id'):
+        return redirect(url_for('dashboard'))
     return render_template('index.html')
 
 @app.route('/overview')

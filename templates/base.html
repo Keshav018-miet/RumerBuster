@@ -32,21 +32,18 @@
                 <span class="rb-brand-text">RumorBuster</span>
             </a>
 
+            {% if session.get('user_id') %}
             <nav id="primaryNavDrawer" class="nav-links rb-nav-links" aria-label="Primary Navigation">
-                {% if session.get('user_id') %}
-                    <a href="{{ url_for('news_analysis') }}" class="rb-nav-link {% if request.endpoint == 'news_analysis' %}is-active{% endif %}">News Verify</a>
-                    <a href="{{ url_for('live_fact_check_ui') }}" class="rb-nav-link {% if request.endpoint == 'live_fact_check_ui' %}is-active{% endif %}">Live Search</a>
-                    <a href="{{ url_for('image_analysis') }}" class="rb-nav-link {% if request.endpoint == 'image_analysis' %}is-active{% endif %}">Image Forensics</a>
-                    <a href="{{ url_for('video_analysis') }}" class="rb-nav-link {% if request.endpoint == 'video_analysis' %}is-active{% endif %}">Video Analysis</a>
-                    <a href="{{ url_for('origin_trace_ui') }}" class="rb-nav-link {% if request.endpoint == 'origin_trace_ui' %}is-active{% endif %}">Origin Tracer</a>
-                    <a href="{{ url_for('file_integrity') }}" class="rb-nav-link {% if request.endpoint == 'file_integrity' %}is-active{% endif %}">File Integrity</a>
-                    <a href="{{ url_for('history') }}" class="rb-nav-link {% if request.endpoint == 'history' %}is-active{% endif %}">History</a>
-                    <a href="{{ url_for('overview') }}" class="rb-nav-link {% if request.endpoint == 'overview' %}is-active{% endif %}">Overview</a>
-                {% else %}
-                    <a href="{{ url_for('overview') }}" class="rb-nav-link {% if request.endpoint == 'overview' %}is-active{% endif %}">Overview</a>
-                    <a href="{{ url_for('news_analysis') }}" class="rb-nav-link {% if request.endpoint == 'news_analysis' %}is-active{% endif %}">News Verify</a>
-                {% endif %}
+                <a href="{{ url_for('news_analysis') }}" class="rb-nav-link {% if request.endpoint == 'news_analysis' %}is-active{% endif %}">News Verify</a>
+                <a href="{{ url_for('live_fact_check_ui') }}" class="rb-nav-link {% if request.endpoint == 'live_fact_check_ui' %}is-active{% endif %}">Live Search</a>
+                <a href="{{ url_for('image_analysis') }}" class="rb-nav-link {% if request.endpoint == 'image_analysis' %}is-active{% endif %}">Image Forensics</a>
+                <a href="{{ url_for('video_analysis') }}" class="rb-nav-link {% if request.endpoint == 'video_analysis' %}is-active{% endif %}">Video Analysis</a>
+                <a href="{{ url_for('origin_trace_ui') }}" class="rb-nav-link {% if request.endpoint == 'origin_trace_ui' %}is-active{% endif %}">Origin Tracer</a>
+                <a href="{{ url_for('file_integrity') }}" class="rb-nav-link {% if request.endpoint == 'file_integrity' %}is-active{% endif %}">File Integrity</a>
+                <a href="{{ url_for('history') }}" class="rb-nav-link {% if request.endpoint == 'history' %}is-active{% endif %}">History</a>
+                <a href="{{ url_for('overview') }}" class="rb-nav-link {% if request.endpoint == 'overview' %}is-active{% endif %}">Overview</a>
             </nav>
+            {% endif %}
 
             <div class="rb-nav-controls">
                 <div class="rb-account-menu-wrap" id="accountMenuWrap">
@@ -141,6 +138,7 @@
                         {% endif %}
                     </div>
                 </div>
+                {% if session.get('user_id') %}
                 <button id="mobileNavToggle" class="rb-mobile-toggle" type="button" aria-label="Toggle Navigation Menu" aria-expanded="false" aria-controls="primaryNavDrawer">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                         <line x1="3" y1="6" x2="21" y2="6"/>
@@ -148,6 +146,7 @@
                         <line x1="3" y1="18" x2="21" y2="18"/>
                     </svg>
                 </button>
+                {% endif %}
             </div>
         </div>
     </header>
