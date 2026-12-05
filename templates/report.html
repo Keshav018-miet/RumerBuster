@@ -56,28 +56,52 @@
     
     <div style="margin-bottom: 1.5rem; padding: 1.25rem; border-radius: 8px; border: 1px solid var(--border-color); background-color: var(--card-bg, var(--bg-color)); box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-color);">
-            <h4 style="margin: 0; font-size: 1.15rem; color: var(--text-primary);">Forensic Verdict</h4>
+            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                <h4 style="margin: 0; font-size: 1.15rem; color: var(--text-primary);">Forensic Verdict</h4>
+                {% if record.analysis_type == 'News Analysis' and record.metadata %}
+                    {% if record.metadata.offline_fallback or record.metadata.mode == 'offline_fallback' %}
+                        <span class="badge" style="background: rgba(245, 158, 11, 0.16); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.45); font-size: 0.78rem; padding: 3px 10px; border-radius: 999px; font-weight: 700;">
+                            ⚡ Offline Fallback Mode (TF-IDF)
+                        </span>
+                    {% elif record.metadata.mode == 'rag_live' %}
+                        <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #0284c7; border: 1px solid rgba(56, 189, 248, 0.4); font-size: 0.78rem; padding: 3px 10px; border-radius: 999px; font-weight: 700;">
+                            🤖 Live RAG (Gemini 2.5 Flash)
+                        </span>
+                    {% elif record.metadata.mode == 'live_evidence_fallback' %}
+                        <span class="badge" style="background: rgba(16, 185, 129, 0.14); color: #059669; border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.78rem; padding: 3px 10px; border-radius: 999px; font-weight: 700;">
+                            📰 Live Multi-Source Consensus
+                        </span>
+                    {% endif %}
+                {% endif %}
+            </div>
             
-            <!-- Strict Source-Based TRUE / FALSE Status Buttons -->
+            <!-- Strict Evidence-Based TRUE / FALSE / UNVERIFIED Status Buttons -->
             <div style="display: inline-flex; align-items: center; gap: 0.5rem; background: var(--bg-color); padding: 4px; border-radius: 30px; border: 1px solid var(--border-color);">
                 {% set has_live_sources = record.metadata and record.metadata.supporting_sources and record.metadata.supporting_sources|length > 0 %}
                 {% set is_official_source = record.metadata and record.metadata.source_verification and record.metadata.source_verification.badge in ['VERIFIED_OFFICIAL', 'TRUSTED_DOMAIN'] %}
                 
                 {% if record.analysis_type == 'News Analysis' %}
-                    {# STRICT RULE FOR NEWS: Must have verified source available to be TRUE, otherwise FALSE #}
-                    {% if (has_live_sources or is_official_source) and ('Fake' not in record.result and 'False' not in record.result) %}
+                    {% if 'Fake' in record.result or 'False' in record.result or 'Misleading' in record.result %}
+                        <button type="button" class="btn" style="background: transparent; color: var(--text-secondary); opacity: 0.4; font-weight: 500; padding: 6px 14px; border-radius: 20px; border: none; cursor: not-allowed;">
+                            TRUE
+                        </button>
+                        <button type="button" class="btn" style="background: #ef4444; color: #ffffff; font-weight: 700; padding: 6px 18px; border-radius: 20px; border: none; cursor: default; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(239, 68, 68, 0.4);">
+                            <span>✖</span> FALSE / MISLEADING
+                        </button>
+                    {% elif 'Unverified' in record.result or 'Insufficient' in record.result %}
+                        <button type="button" class="btn" style="background: #f59e0b; color: #ffffff; font-weight: 700; padding: 6px 18px; border-radius: 20px; border: none; cursor: default; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(245, 158, 11, 0.4);">
+                            <span>⚠️</span> UNVERIFIED / INSUFFICIENT EVIDENCE
+                        </button>
+                    {% elif (has_live_sources or is_official_source) and ('Real' in record.result or 'True' in record.result or 'Verified' in record.result) %}
                         <button type="button" class="btn" style="background: #10b981; color: #ffffff; font-weight: 700; padding: 6px 18px; border-radius: 20px; border: none; cursor: default; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(16, 185, 129, 0.4);">
-                            <span>✔</span> TRUE / VERIFIED SOURCE
+                            <span>✔</span> TRUE / VERIFIED
                         </button>
                         <button type="button" class="btn" style="background: transparent; color: var(--text-secondary); opacity: 0.4; font-weight: 500; padding: 6px 14px; border-radius: 20px; border: none; cursor: not-allowed;">
                             FALSE
                         </button>
                     {% else %}
-                        <button type="button" class="btn" style="background: transparent; color: var(--text-secondary); opacity: 0.4; font-weight: 500; padding: 6px 14px; border-radius: 20px; border: none; cursor: not-allowed;">
-                            TRUE
-                        </button>
-                        <button type="button" class="btn" style="background: #ef4444; color: #ffffff; font-weight: 700; padding: 6px 18px; border-radius: 20px; border: none; cursor: default; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(239, 68, 68, 0.4);">
-                            <span>✖</span> FALSE / NO VERIFIED SOURCE
+                        <button type="button" class="btn" style="background: #f59e0b; color: #ffffff; font-weight: 700; padding: 6px 18px; border-radius: 20px; border: none; cursor: default; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(245, 158, 11, 0.4);">
+                            <span>⚠️</span> UNVERIFIED / INSUFFICIENT EVIDENCE
                         </button>
                     {% endif %}
                 {% else %}
@@ -103,10 +127,14 @@
 
         <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
             {% if record.analysis_type == 'News Analysis' %}
-                {% if (has_live_sources or is_official_source) and ('Fake' not in record.result and 'False' not in record.result) %}
-                    <span class="badge badge-success" style="font-size: 1.1rem; padding: 0.45rem 1rem;">Verified True (Confirmed by Sources)</span>
+                {% if 'Fake' in record.result or 'False' in record.result or 'Misleading' in record.result %}
+                    <span class="badge badge-danger" style="font-size: 1.1rem; padding: 0.45rem 1rem;">{{ record.result }}</span>
+                {% elif 'Unverified' in record.result or 'Insufficient' in record.result %}
+                    <span class="badge badge-warning" style="font-size: 1.1rem; padding: 0.45rem 1rem;">{{ record.result }}</span>
+                {% elif (has_live_sources or is_official_source) and ('Real' in record.result or 'True' in record.result or 'Verified' in record.result) %}
+                    <span class="badge badge-success" style="font-size: 1.1rem; padding: 0.45rem 1rem;">{{ record.result }}</span>
                 {% else %}
-                    <span class="badge badge-danger" style="font-size: 1.1rem; padding: 0.45rem 1rem;">False / Unverified (No Supporting Sources Found)</span>
+                    <span class="badge badge-warning" style="font-size: 1.1rem; padding: 0.45rem 1rem;">Unverified / Insufficient Evidence</span>
                 {% endif %}
             {% else %}
                 {% if 'True' in record.result or 'Real' in record.result or 'Match' in record.result or 'Verified' in record.result %}
@@ -118,7 +146,7 @@
                 {% endif %}
             {% endif %}
             
-            {% if record.confidence %}
+            {% if record.confidence is not none %}
                 <span style="font-weight: bold; color: var(--text-secondary); font-size: 1rem;">Confidence Score: {{ record.confidence|round(2) }}%</span>
             {% endif %}
         </div>
@@ -176,6 +204,20 @@
                                 <span style="font-weight: 600; color: var(--text-primary); font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                     {{ item.source|default('News Outlet') }}
                                 </span>
+                                {% if item.source_tier %}
+                                    <span class="badge" style="background: rgba(100, 116, 139, 0.14); color: var(--text-secondary); font-size: 0.72rem; padding: 2px 7px; border-radius: 4px; white-space: nowrap;">
+                                        {{ item.source_tier }}
+                                    </span>
+                                {% endif %}
+                                {% if item.stance %}
+                                    {% if item.stance == 'Supports' %}
+                                        <span class="badge" style="background: rgba(16, 185, 129, 0.16); color: #059669; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; white-space: nowrap;">Supports</span>
+                                    {% elif item.stance == 'Refutes' %}
+                                        <span class="badge" style="background: rgba(239, 68, 68, 0.16); color: #dc2626; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; white-space: nowrap;">Refutes</span>
+                                    {% else %}
+                                        <span class="badge" style="background: rgba(148, 163, 184, 0.18); color: var(--text-secondary); font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 4px; white-space: nowrap;">Mentions</span>
+                                    {% endif %}
+                                {% endif %}
                                 {% if item.title and item.title != item.source %}
                                     <span style="color: var(--text-secondary); font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px;">
                                         – {{ item.title }}

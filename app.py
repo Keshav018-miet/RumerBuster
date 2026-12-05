@@ -301,7 +301,11 @@ def news_analysis():
         metadata = {
             "text_length": len(text),
             "channel_url": channel_url,
-            "source_verification": result.get("source_verification")
+            "source_verification": result.get("source_verification"),
+            "mode": result.get("mode", "offline_fallback"),
+            "offline_fallback": bool(result.get("offline_fallback", False)),
+            "source_stances": result.get("source_stances", []),
+            "summary": result.get("summary") or result.get("fact_check_info", "")
         }
         
         record_data = {
