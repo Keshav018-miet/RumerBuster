@@ -2,12 +2,16 @@
 
 {% block content %}
 <h2>Live Web Fact-Checker (Multi-Source RAG)</h2>
-<p class="card-desc">Instantly cross-check claims across Google News, Fact-Checkers, PIB Releases, GDELT, Wikipedia, and Gemini 2.5 Flash.</p>
+<p class="card-desc">Instantly verify headlines, viral forwards, or public article URLs across Google News, Fact-Checkers, PIB Releases, GDELT, Wikipedia, and Gemini 2.5 Flash.</p>
 
 <div class="card" style="margin-top: 1rem;">
-    <div class="form-group" style="margin-bottom: 0.5rem;">
-        <label for="claim_text">Enter Headline, Sentence, or Paragraph to Verify</label>
-        <textarea id="claim_text" class="form-control" rows="4" placeholder="Paste any breaking headline, WhatsApp forward, or factual claim to verify across live channels..."></textarea>
+    <div class="form-group" style="margin-bottom: 0.45rem;">
+        <label for="claim_text">Enter Headline, Sentence, Paragraph, or Public URL to Verify</label>
+        <textarea id="claim_text" class="form-control" rows="4" maxlength="3000" placeholder="Paste any breaking headline, WhatsApp forward, or public https://... article URL..."></textarea>
+        <div class="rb-char-row">
+            <span>Supports plain text or public <code>http(s)://</code> URLs</span>
+            <span id="live-char-counter">0 / 3,000 characters</span>
+        </div>
     </div>
 
     <!-- 3 One-Click Demo Sample Buttons -->
@@ -19,7 +23,7 @@
                 <span class="rb-dot rb-dot-real"></span> Verified Indian News
             </button>
             <button type="button" class="rb-sample-btn"
-                data-claim="Viral WhatsApp forward claims UNESCO declared Indian national anthem Jana Gana Mana as the best anthem in the world.">
+                data-claim="URGENT WHATSAPP ALERT!! Breaking today: UNESCO declared Indian national anthem Jana Gana Mana as the best anthem in the world.">
                 <span class="rb-dot rb-dot-fake"></span> Viral Debunked Rumor
             </button>
             <button type="button" class="rb-sample-btn"
@@ -32,6 +36,9 @@
     <div>
         <button id="verify-btn" class="btn">Verify Claim Live</button>
     </div>
+
+    <!-- Friendly Inline Error Display -->
+    <div id="live-error-container" style="display: none;"></div>
 
     <!-- Clean 3-Step Live Loading State -->
     <div id="live-loading-stepper" class="rb-stepper-box" style="display: none;">
@@ -52,14 +59,15 @@
         </div>
     </div>
 
-    <!-- Structured Verification Output -->
+    <!-- Public-Ready Structured Verification Output -->
     <div id="result-container" style="display: none; margin-top: 1.75rem;"></div>
 </div>
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     window.RumorBusterVerify.bindSampleClaimButtons({
-        textId: 'claim_text'
+        textId: 'claim_text',
+        counterId: 'live-char-counter'
     });
 
     const verifyBtn = document.getElementById('verify-btn');
@@ -67,9 +75,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const stepper = window.RumorBusterVerify.createLoadingStepper('live-loading-stepper');
 
     verifyBtn.addEventListener('click', async () => {
+        window.RumorBusterVerify.clearInlineError('live-error-container');
+
         const claim = document.getElementById('claim_text').value.trim();
         if (!claim) {
-            alert('Please enter a claim to verify.');
+            window.RumorBusterVerify.showInlineError('live-error-container', 'Please enter a claim or public article URL to verify.');
+            return;
+        }
+        if (claim.length > 3000) {
+            window.RumorBusterVerify.showInlineError('live-error-container', 'Input exceeds the 3,000-character limit. Please shorten your claim before submitting.');
             return;
         }
 
@@ -91,14 +105,14 @@ document.addEventListener('DOMContentLoaded', () => {
             stepper.finish();
 
             if (!response.ok || data.error) {
-                alert(data.error || 'Verification failed. Please try again.');
+                window.RumorBusterVerify.showInlineError('live-error-container', data.error || 'Verification failed. Please try again.');
             } else {
                 window.RumorBusterVerify.renderVerificationResult('result-container', data);
             }
         } catch (error) {
             stepper.finish();
             console.error(error);
-            alert('An error occurred during live verification.');
+            window.RumorBusterVerify.showInlineError('live-error-container', 'An error occurred during live verification. Please retry.');
         } finally {
             verifyBtn.disabled = false;
         }

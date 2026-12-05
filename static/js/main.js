@@ -68,12 +68,36 @@ window.RumorBusterVerify = (function() {
             .replace(/'/g, '&#39;');
     }
 
+    function safeHttpUrl(rawUrl) {
+        if (!rawUrl || typeof rawUrl !== 'string') return '#';
+        try {
+            const parsed = new URL(rawUrl.trim(), window.location.origin);
+            if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                return parsed.href;
+            }
+        } catch (_err) {
+            return '#';
+        }
+        return '#';
+    }
+
     function bindSampleClaimButtons(options) {
         const buttons = document.querySelectorAll('.rb-sample-btn');
         const textEl = document.getElementById(options.textId);
         const headlineEl = options.headlineId ? document.getElementById(options.headlineId) : null;
         const channelEl = options.channelId ? document.getElementById(options.channelId) : null;
-        if (!textEl || !buttons.length) return;
+        const counterEl = options.counterId ? document.getElementById(options.counterId) : null;
+        if (!textEl) return;
+
+        function updateCount() {
+            if (!counterEl) return;
+            const len = textEl.value.length;
+            counterEl.textContent = `${len.toLocaleString()} / 3,000 characters`;
+            counterEl.style.color = len > 3000 ? '#ef4444' : '';
+        }
+
+        textEl.addEventListener('input', updateCount);
+        updateCount();
 
         buttons.forEach(btn => {
             btn.addEventListener('click', () => {
@@ -82,6 +106,7 @@ window.RumorBusterVerify = (function() {
                 textEl.value = claim;
                 if (headlineEl) headlineEl.value = headline;
                 if (channelEl) channelEl.value = '';
+                updateCount();
                 textEl.focus();
                 textEl.style.borderColor = 'var(--accent)';
                 setTimeout(() => { textEl.style.borderColor = ''; }, 700);
@@ -131,6 +156,23 @@ window.RumorBusterVerify = (function() {
         };
     }
 
+    function showInlineError(containerId, message) {
+        const errBox = document.getElementById(containerId);
+        if (!errBox) {
+            alert(message);
+            return;
+        }
+        errBox.innerHTML = `<div class="rb-inline-error" role="alert"><span>⚠️</span><span>${escapeHtml(message)}</span></div>`;
+        errBox.style.display = 'block';
+    }
+
+    function clearInlineError(containerId) {
+        const errBox = document.getElementById(containerId);
+        if (!errBox) return;
+        errBox.innerHTML = '';
+        errBox.style.display = 'none';
+    }
+
     function tierBadgeClass(tier) {
         if (tier === 'Official / Fact-Check') return 'rb-tier-official';
         if (tier === 'Trusted News') return 'rb-tier-trusted';
@@ -143,6 +185,58 @@ window.RumorBusterVerify = (function() {
         return 'rb-stance-mentions';
     }
 
+    function buildEvidenceCardsHtml(articles, stanceByUrl, activeFilter) {
+        const filtered = articles.filter(art => {
+            const tier = art.source_tier || 'General Web';
+            const stance = art.stance || stanceByUrl[art.url] || 'Mentions';
+            if (activeFilter === 'All') return true;
+            if (activeFilter === 'Official / Fact-Check') return tier === 'Official / Fact-Check';
+            if (activeFilter === 'Trusted News') return tier === 'Trusted News';
+            if (activeFilter === 'Supports') return stance === 'Supports';
+            if (activeFilter === 'Refutes') return stance === 'Refutes';
+            return true;
+        });
+
+        if (!filtered.length) {
+            return `<div style="padding:1.1rem; border:1px dashed var(--border-color); border-radius:8px; color:var(--text-secondary); font-size:0.88rem; text-align:center;">No sources match the "<strong>${escapeHtml(activeFilter)}</strong>" filter. Select <strong>All</strong> to view all retrieved links.</div>`;
+        }
+
+        return `
+            <div class="rb-evidence-grid">
+                ${filtered.map(art => {
+                    const pub = art.publisher || art.source || 'Web Source';
+                    const tier = art.source_tier || 'General Web';
+                    const stance = art.stance || stanceByUrl[art.url] || 'Mentions';
+                    const pubDate = art.published_date || art.published_time || 'Recent';
+                    const snippet = art.snippet || art.summary || '';
+                    const href = safeHttpUrl(art.url);
+                    const hasValidLink = href !== '#';
+
+                    return `
+                        <article class="rb-evidence-card">
+                            <div class="rb-card-badges">
+                                <span class="rb-publisher-name">${escapeHtml(pub)}</span>
+                                <div class="rb-badges-right">
+                                    <span class="rb-tier-pill ${tierBadgeClass(tier)}">${escapeHtml(tier)}</span>
+                                    <span class="rb-stance-pill ${stanceBadgeClass(stance)}">${escapeHtml(stance)}</span>
+                                </div>
+                            </div>
+                            <h5 class="rb-evidence-title">${escapeHtml(art.title || pub)}</h5>
+                            ${snippet ? `<p class="rb-evidence-snippet">${escapeHtml(snippet)}</p>` : ''}
+                            <div class="rb-evidence-footer">
+                                <span>${escapeHtml(pubDate)}</span>
+                                ${hasValidLink
+                                    ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="rb-open-source-btn">Open Source ↗</a>`
+                                    : `<span style="color:var(--text-muted); font-size:0.76rem;">Unavailable Link</span>`
+                                }
+                            </div>
+                        </article>
+                    `;
+                }).join('')}
+            </div>
+        `;
+    }
+
     function renderVerificationResult(containerId, data) {
         const container = document.getElementById(containerId);
         if (!container) return;
@@ -150,71 +244,77 @@ window.RumorBusterVerify = (function() {
         const verdict = data.verdict || data.verification_status || 'Unverified / Insufficient Evidence';
         const conf = Math.max(0, Math.min(100, Math.round(Number(data.confidence ?? data.confidence_score ?? 0))));
         const summary = data.summary || data.reasoning || 'Verification complete.';
-        const articles = Array.isArray(data.raw_articles) && data.raw_articles.length
+        const rawList = Array.isArray(data.raw_articles) && data.raw_articles.length
             ? data.raw_articles
-            : (Array.isArray(data.supporting_sources) ? data.supporting_sources.map(s => typeof s === 'string' ? { title: s, url: s, publisher: 'Web Source', source_tier: 'General Web', stance: 'Mentions', published_date: '', snippet: '' } : s) : []);
+            : (Array.isArray(data.supporting_sources)
+                ? data.supporting_sources.map(s => typeof s === 'string'
+                    ? { title: s, url: s, publisher: 'Web Source', source_tier: 'General Web', stance: 'Mentions', published_date: '', snippet: '' }
+                    : s)
+                : []);
         const stances = Array.isArray(data.source_stances) ? data.source_stances : [];
         const stanceByUrl = {};
         stances.forEach(st => { if (st && st.url) stanceByUrl[st.url] = st.stance; });
 
         const isOffline = Boolean(data.offline_fallback) || data.mode === 'offline_fallback';
-        const channelsChecked = Number(data.channels_checked || 9);
+        const viralRisk = data.viral_risk || 'Low';
+        const outOfContextDate = Boolean(data.out_of_context_date);
+        const isCached = Boolean(data.cached);
+        const atomicClaims = Array.isArray(data.atomic_claims) ? data.atomic_claims.slice(0, 3) : [];
+        const channelStats = (data.channel_stats && typeof data.channel_stats === 'object') ? data.channel_stats : {};
 
         let verdictClass = 'is-unverified';
         let verdictIcon = '⚠️';
+        let actionMsg = 'Caution — Unverified Claim. Wait for official confirmation before sharing.';
+        let actionIcon = '⚠️';
         const vLow = verdict.toLowerCase();
         if (vLow.includes('fake') || vLow.includes('misleading') || vLow.includes('false')) {
             verdictClass = 'is-fake';
             verdictIcon = '✖';
+            actionMsg = 'Rumor Alert — Do Not Forward. Contradicted by verified sources.';
+            actionIcon = '🛑';
         } else if (vLow.includes('real') || vLow.includes('verified') || vLow.includes('true')) {
             verdictClass = 'is-real';
             verdictIcon = '✔';
+            actionMsg = 'Corroborated by trusted sources.';
+            actionIcon = '✅';
         }
 
-        let modeLabel = 'Multi-Source Live Consensus';
+        let modeLabel = 'Multi-Source Consensus';
         if (isOffline) modeLabel = 'Offline Fallback (TF-IDF ML)';
         else if (data.mode === 'rag_live') modeLabel = 'Gemini 2.5 Flash RAG';
 
-        const viralRisk = data.viral_risk || '';
-        const outOfContextDate = Boolean(data.out_of_context_date);
-        const isCached = Boolean(data.cached);
-        const atomicClaims = Array.isArray(data.atomic_claims) ? data.atomic_claims : [];
-
-        // Compute consensus counts
+        // Source consensus counts
         let supportCount = 0;
         let refuteCount = 0;
         let mentionCount = 0;
-        let trustedSupportCount = 0;
-        articles.forEach(art => {
+        let officialCount = 0;
+        let trustedCount = 0;
+        rawList.forEach(art => {
             const st = art.stance || stanceByUrl[art.url] || 'Mentions';
-            if (st === 'Supports') {
-                supportCount++;
-                if (art.source_tier === 'Official / Fact-Check' || art.source_tier === 'Trusted News') {
-                    trustedSupportCount++;
-                }
-            } else if (st === 'Refutes') {
-                refuteCount++;
-            } else {
-                mentionCount++;
-            }
+            const tier = art.source_tier || 'General Web';
+            if (tier === 'Official / Fact-Check') officialCount++;
+            if (tier === 'Trusted News') trustedCount++;
+            if (st === 'Supports') supportCount++;
+            else if (st === 'Refutes') refuteCount++;
+            else mentionCount++;
         });
 
-        const consensusParts = [];
-        if (trustedSupportCount > 0) {
-            consensusParts.push(`<span style="color:#10b981;">✔ ${trustedSupportCount} Trusted Source${trustedSupportCount > 1 ? 's' : ''} Support</span>`);
-        } else if (supportCount > 0) {
-            consensusParts.push(`<span style="color:#10b981;">✔ ${supportCount} Source${supportCount > 1 ? 's' : ''} Support</span>`);
+        const riskClass = viralRisk === 'High' ? 'rb-risk-high' : (viralRisk === 'Moderate' ? 'rb-risk-moderate' : 'rb-risk-low');
+        let riskExplain = 'No urgency, forward-bait, or manipulation phrasing detected.';
+        if (viralRisk === 'High') {
+            riskExplain = 'Strong viral cues detected (urgency bait, sensational claims, or debunked/recycled rumor pattern). Separate from factual accuracy.';
+        } else if (viralRisk === 'Moderate') {
+            riskExplain = 'Contains mild sensational/breaking cues or disputed signals. Verify context before sharing.';
         }
-        if (refuteCount > 0) {
-            consensusParts.push(`<span style="color:#ef4444;">✖ ${refuteCount} Source${refuteCount > 1 ? 's' : ''} Refute</span>`);
-        }
-        if (mentionCount > 0) {
-            consensusParts.push(`<span>• ${mentionCount} General Mention${mentionCount > 1 ? 's' : ''}</span>`);
-        }
-        if (!articles.length) {
-            consensusParts.push(`<span>0 Matching Live Sources Found</span>`);
-        }
-        consensusParts.push(`<span>🔍 ${channelsChecked} Channels Checked</span>`);
+
+        const channelOrder = ['Google News', 'Fact-Checkers', 'GDELT', 'PIB', 'Wikipedia'];
+        const channelPillsHtml = channelOrder.map(chName => {
+            const info = channelStats[chName] || { hits: 0, status: isOffline ? 'offline' : 'checked' };
+            const hits = Number(info.hits || 0);
+            const hasHits = hits > 0;
+            const dot = hasHits ? '●' : (info.status === 'timeout' ? '⏱' : '○');
+            return `<span class="rb-channel-pill ${hasHits ? 'has-hits' : ''}">${dot} ${escapeHtml(chName)} (${hits})</span>`;
+        }).join('');
 
         let html = '';
 
@@ -229,17 +329,6 @@ window.RumorBusterVerify = (function() {
             `;
         }
 
-        if (outOfContextDate) {
-            html += `
-                <div class="rb-offline-banner" role="alert" style="border-color: rgba(239, 68, 68, 0.45); background-color: rgba(239, 68, 68, 0.1); color: #dc2626;">
-                    <span>⏳</span>
-                    <div>
-                        <strong>Recycled / Out-of-Context Date Alert:</strong> This claim frames older archived events as breaking today. Compare article publication timestamps carefully.
-                    </div>
-                </div>
-            `;
-        }
-
         if (data.url_info && data.url_info.note) {
             html += `
                 <div class="rb-offline-banner" role="status" style="border-color: rgba(56, 189, 248, 0.45); background-color: rgba(56, 189, 248, 0.1); color: var(--text-primary);">
@@ -249,53 +338,87 @@ window.RumorBusterVerify = (function() {
             `;
         }
 
-        const riskBadgeColor = viralRisk === 'High' ? '#ef4444' : (viralRisk === 'Moderate' ? '#f59e0b' : '#10b981');
-
+        // 1. TOP VERDICT HERO CARD
         html += `
-            <div class="rb-verdict-banner ${verdictClass}">
+            <section class="rb-verdict-banner ${verdictClass}" aria-label="Verification Verdict">
                 <div class="rb-verdict-top">
                     <div class="rb-verdict-label-wrap">
                         <span class="rb-verdict-pill"><span>${verdictIcon}</span> ${escapeHtml(verdict)}</span>
                         <span class="rb-mode-pill">${escapeHtml(modeLabel)}</span>
-                        ${viralRisk ? `<span class="rb-mode-pill" style="color:${riskBadgeColor}; border-color:${riskBadgeColor}40;">Viral Risk: ${escapeHtml(viralRisk)}</span>` : ''}
+                        ${outOfContextDate ? `<span class="rb-recycled-badge">⏳ Recycled / Old News Detected</span>` : ''}
                         ${isCached ? `<span class="rb-mode-pill">⚡ Cached</span>` : ''}
                     </div>
                     <span class="rb-conf-metric">Confidence: ${conf}%</span>
                 </div>
+
                 <div class="rb-confidence-track" aria-label="Confidence Score ${conf}%">
                     <div class="rb-confidence-fill" style="width: 0%;" data-target-width="${conf}%"></div>
                 </div>
-                <p class="rb-verdict-summary">${escapeHtml(summary)}</p>
-            </div>
 
-            <div class="rb-consensus-bar">
-                ${consensusParts.join(' &nbsp;·&nbsp; ')}
-            </div>
+                <div class="rb-action-banner" role="status">
+                    <span>${actionIcon}</span>
+                    <span>${escapeHtml(actionMsg)}</span>
+                </div>
+
+                <p class="rb-verdict-summary">${escapeHtml(summary)}</p>
+
+                ${(data.whats_true || data.whats_false_or_missing) ? `
+                    <div class="rb-split-summary">
+                        <div class="rb-split-col is-verified-col">
+                            <span class="rb-split-title">✔ What's Verified</span>
+                            ${escapeHtml(data.whats_true || 'No verified supporting elements found.')}
+                        </div>
+                        <div class="rb-split-col is-false-col">
+                            <span class="rb-split-title">✖ What's False / Missing</span>
+                            ${escapeHtml(data.whats_false_or_missing || 'No contradictions flagged.')}
+                        </div>
+                    </div>
+                ` : ''}
+
+                ${atomicClaims.length > 0 ? `
+                    <div class="rb-checklist-box">
+                        <div class="rb-checklist-header">Claim-by-Claim Checklist</div>
+                        <div class="rb-check-list">
+                            ${atomicClaims.map(ac => {
+                                const st = ac.status || 'Unverified';
+                                const iconCls = st === 'Supported' ? 'is-supported' : (st === 'Refuted' ? 'is-refuted' : 'is-unverified');
+                                const iconChar = st === 'Supported' ? '✓' : (st === 'Refuted' ? '✕' : '?');
+                                const pillCls = st === 'Supported' ? 'rb-stance-supports' : (st === 'Refuted' ? 'rb-stance-refutes' : 'rb-stance-mentions');
+                                return `
+                                    <div class="rb-check-row">
+                                        <div class="rb-check-left">
+                                            <span class="rb-check-icon ${iconCls}">${iconChar}</span>
+                                            <span>${escapeHtml(ac.claim)}</span>
+                                        </div>
+                                        <span class="rb-stance-pill ${pillCls}">${escapeHtml(st)}</span>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                ` : ''}
+            </section>
         `;
 
-        if (data.whats_true || data.whats_false_or_missing) {
-            html += `
-                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 0.75rem; margin-bottom: 1.25rem;">
-                    ${data.whats_true ? `<div style="padding:0.85rem 1rem; border-radius:8px; border:1px solid rgba(16,185,129,0.35); background:rgba(16,185,129,0.06); font-size:0.86rem;"><strong style="color:#059669; display:block; margin-bottom:0.25rem;">✔ What's True / Verified</strong>${escapeHtml(data.whats_true)}</div>` : ''}
-                    ${data.whats_false_or_missing ? `<div style="padding:0.85rem 1rem; border-radius:8px; border:1px solid rgba(239,68,68,0.35); background:rgba(239,68,68,0.06); font-size:0.86rem;"><strong style="color:#dc2626; display:block; margin-bottom:0.25rem;">✖ What's False / Missing</strong>${escapeHtml(data.whats_false_or_missing)}</div>` : ''}
+        // 2. MIDDLE 3-CARD SIGNAL STRIP
+        html += `
+            <section class="rb-signal-strip" aria-label="Verification Signal Summary">
+                <div class="rb-signal-card">
+                    <span class="rb-signal-label">Source Consensus</span>
+                    <div class="rb-signal-value">${supportCount} Support · ${refuteCount} Refute · ${mentionCount} Mention</div>
+                    <div class="rb-signal-sub">Across ${rawList.length} deduplicated evidence item${rawList.length === 1 ? '' : 's'} retrieved for this check.</div>
                 </div>
-            `;
-        }
-
-        if (atomicClaims.length > 0) {
-            html += `
-                <div style="margin-bottom: 1.25rem; padding: 0.9rem 1.1rem; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-color);">
-                    <div style="font-size:0.82rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin-bottom:0.55rem;">🔍 Claim Breakdown</div>
-                    <div style="display:flex; flex-direction:column; gap:0.45rem;">
-                        ${atomicClaims.map(ac => {
-                            const st = ac.status || 'Unverified';
-                            const cls = st === 'Supported' ? 'rb-stance-supports' : (st === 'Refuted' ? 'rb-stance-refutes' : 'rb-stance-mentions');
-                            return `<div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; font-size:0.86rem;"><span>${escapeHtml(ac.claim)}</span><span class="rb-stance-pill ${cls}">${escapeHtml(st)}</span></div>`;
-                        }).join('')}
-                    </div>
+                <div class="rb-signal-card">
+                    <span class="rb-signal-label">Live Channels Checked</span>
+                    <div class="rb-channel-pills">${channelPillsHtml}</div>
                 </div>
-            `;
-        }
+                <div class="rb-signal-card">
+                    <span class="rb-signal-label">Viral Rumor Risk</span>
+                    <span class="rb-risk-badge ${riskClass}">${escapeHtml(viralRisk)} Risk</span>
+                    <div class="rb-signal-sub">${escapeHtml(riskExplain)}</div>
+                </div>
+            </section>
+        `;
 
         if (data.source_verification && data.source_verification.provided) {
             const sv = data.source_verification;
@@ -307,45 +430,36 @@ window.RumorBusterVerify = (function() {
             `;
         }
 
-        if (articles.length > 0) {
-            html += `
-                <div class="rb-evidence-header">
-                    <h4>📰 Retrieved Evidence Sources (${articles.length})</h4>
-                </div>
-                <div class="rb-evidence-grid">
-            `;
-            articles.forEach(art => {
-                const pub = art.publisher || art.source || 'Web Source';
-                const tier = art.source_tier || 'General Web';
-                const stance = art.stance || stanceByUrl[art.url] || 'Mentions';
-                const pubDate = art.published_date || art.published_time || 'Recent';
-                const snippet = art.snippet || art.summary || '';
-                const url = art.url || '#';
+        // 3. BOTTOM FILTERABLE EVIDENCE GRID
+        if (rawList.length > 0) {
+            const filterOptions = [
+                { key: 'All', label: `All (${rawList.length})` },
+                { key: 'Official / Fact-Check', label: `Official / Fact-Check (${officialCount})` },
+                { key: 'Trusted News', label: `Trusted News (${trustedCount})` },
+                { key: 'Supports', label: `Supports (${supportCount})` },
+                { key: 'Refutes', label: `Refutes (${refuteCount})` },
+            ];
 
-                html += `
-                    <article class="rb-evidence-card">
-                        <div class="rb-card-badges">
-                            <span class="rb-publisher-name">${escapeHtml(pub)}</span>
-                            <div class="rb-badges-right">
-                                <span class="rb-tier-pill ${tierBadgeClass(tier)}">${escapeHtml(tier)}</span>
-                                <span class="rb-stance-pill ${stanceBadgeClass(stance)}">${escapeHtml(stance)}</span>
-                            </div>
-                        </div>
-                        <h5 class="rb-evidence-title">${escapeHtml(art.title || pub)}</h5>
-                        ${snippet ? `<p class="rb-evidence-snippet">${escapeHtml(snippet)}</p>` : ''}
-                        <div class="rb-evidence-footer">
-                            <span>${escapeHtml(pubDate)}</span>
-                            <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="rb-read-link">
-                                Read Source ↗
-                            </a>
-                        </div>
-                    </article>
-                `;
-            });
-            html += `</div>`;
+            html += `
+                <section aria-label="Evidence Sources">
+                    <div class="rb-evidence-header">
+                        <h4>📰 Verified Evidence &amp; Sources (${rawList.length})</h4>
+                    </div>
+                    <div class="rb-filter-bar" role="tablist" aria-label="Filter evidence sources">
+                        ${filterOptions.map((f, idx) => `
+                            <button type="button" class="rb-filter-pill ${idx === 0 ? 'is-active' : ''}" data-filter="${escapeHtml(f.key)}">
+                                ${escapeHtml(f.label)}
+                            </button>
+                        `).join('')}
+                    </div>
+                    <div id="${escapeHtml(containerId)}-evidence-list">
+                        ${buildEvidenceCardsHtml(rawList, stanceByUrl, 'All')}
+                    </div>
+                </section>
+            `;
         }
 
-        const reportHref = data.report_url || (data.record_id ? `/report/${data.record_id}` : '#');
+        const reportHref = safeHttpUrl(data.report_url || (data.record_id ? `/report/${data.record_id}` : '#'));
         html += `
             <div class="rb-result-actions">
                 <a href="${escapeHtml(reportHref)}" class="btn btn-secondary">📄 View Full Forensic Report ↗</a>
@@ -355,7 +469,21 @@ window.RumorBusterVerify = (function() {
         container.innerHTML = html;
         container.style.display = 'block';
 
-        // Trigger smooth progress bar width transition
+        // Attach interactive filter pills (XSS-safe local re-render)
+        const filterButtons = container.querySelectorAll('.rb-filter-pill');
+        const evidenceHost = document.getElementById(`${containerId}-evidence-list`);
+        filterButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                filterButtons.forEach(b => b.classList.remove('is-active'));
+                btn.classList.add('is-active');
+                const selectedFilter = btn.getAttribute('data-filter') || 'All';
+                if (evidenceHost) {
+                    evidenceHost.innerHTML = buildEvidenceCardsHtml(rawList, stanceByUrl, selectedFilter);
+                }
+            });
+        });
+
+        // Trigger smooth confidence progress meter fill
         requestAnimationFrame(() => {
             const fill = container.querySelector('.rb-confidence-fill');
             if (fill) {
@@ -367,6 +495,8 @@ window.RumorBusterVerify = (function() {
     return {
         bindSampleClaimButtons,
         createLoadingStepper,
+        showInlineError,
+        clearInlineError,
         renderVerificationResult
     };
 })();

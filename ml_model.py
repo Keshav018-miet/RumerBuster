@@ -892,6 +892,7 @@ Rules:
                 offline_flag = (mode == "offline_fallback")
 
             supporting_sources = self._format_supporting_sources(top_articles, data["source_stances"])
+            from multi_source_verifier import get_last_channel_stats
             payload = {
                 "verdict": data["verdict"],
                 "prediction": data["verdict"],
@@ -905,6 +906,7 @@ Rules:
                 "atomic_claims": data["atomic_claims"],
                 "source_stances": data["source_stances"],
                 "url_info": url_info,
+                "channel_stats": get_last_channel_stats(),
                 "mode": mode,
                 "offline_fallback": offline_flag,
                 "cached": False,

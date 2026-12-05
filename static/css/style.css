@@ -1565,7 +1565,7 @@ input, textarea, select {
 
 .rb-evidence-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
 }
 
@@ -1683,9 +1683,329 @@ input, textarea, select {
     .rb-steps-list {
         grid-template-columns: 1fr;
     }
-    .rb-evidence-grid {
+    .rb-evidence-grid,
+    .rb-split-summary,
+    .rb-signal-strip {
         grid-template-columns: 1fr;
     }
+}
+
+/* ==========================================================================
+   Public Launch Hero Card, 3-Card Signal Strip & Filterable Evidence Grid
+   ========================================================================== */
+.rb-inline-error {
+    margin-top: 1rem;
+    padding: 0.9rem 1.1rem;
+    border-radius: 10px;
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    background-color: rgba(239, 68, 68, 0.1);
+    color: #b91c1c;
+    font-size: 0.9rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+[data-theme="dark"] .rb-inline-error {
+    color: #FCA5A5;
+    background-color: rgba(239, 68, 68, 0.16);
+}
+
+.rb-char-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.3rem;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.rb-recycled-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    background-color: rgba(245, 158, 11, 0.18);
+    color: #b45309;
+    border: 1px solid rgba(245, 158, 11, 0.5);
+}
+
+[data-theme="dark"] .rb-recycled-badge {
+    color: #FCD34D;
+}
+
+.rb-action-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+}
+
+.is-real .rb-action-banner {
+    background-color: rgba(16, 185, 129, 0.15);
+    color: #065f46;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.is-fake .rb-action-banner {
+    background-color: rgba(239, 68, 68, 0.14);
+    color: #991b1b;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.is-unverified .rb-action-banner {
+    background-color: rgba(245, 158, 11, 0.15);
+    color: #92400e;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+[data-theme="dark"] .is-real .rb-action-banner { color: #6EE7B7; }
+[data-theme="dark"] .is-fake .rb-action-banner { color: #FCA5A5; }
+[data-theme="dark"] .is-unverified .rb-action-banner { color: #FDE68A; }
+
+.rb-split-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+}
+
+.rb-split-col {
+    padding: 0.85rem 1rem;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: var(--card-bg);
+    font-size: 0.86rem;
+    line-height: 1.5;
+    color: var(--text-primary);
+}
+
+.rb-split-col.is-verified-col {
+    border-left: 3px solid #10b981;
+}
+
+.rb-split-col.is-false-col {
+    border-left: 3px solid #ef4444;
+}
+
+.rb-split-title {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 0.3rem;
+}
+
+.is-verified-col .rb-split-title { color: #059669; }
+.is-false-col .rb-split-title { color: #dc2626; }
+[data-theme="dark"] .is-verified-col .rb-split-title { color: #34D399; }
+[data-theme="dark"] .is-false-col .rb-split-title { color: #F87171; }
+
+.rb-checklist-box {
+    margin-top: 0.95rem;
+    padding: 0.85rem 1rem;
+    border-radius: 8px;
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+}
+
+.rb-checklist-header {
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    margin-bottom: 0.55rem;
+}
+
+.rb-check-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.rb-check-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: var(--text-primary);
+}
+
+.rb-check-left {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.rb-check-icon {
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 800;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.rb-check-icon.is-supported { background: rgba(16, 185, 129, 0.16); color: #059669; }
+.rb-check-icon.is-refuted { background: rgba(239, 68, 68, 0.16); color: #dc2626; }
+.rb-check-icon.is-unverified { background: rgba(245, 158, 11, 0.18); color: #d97706; }
+
+[data-theme="dark"] .rb-check-icon.is-supported { color: #34D399; }
+[data-theme="dark"] .rb-check-icon.is-refuted { color: #F87171; }
+[data-theme="dark"] .rb-check-icon.is-unverified { color: #FBBF24; }
+
+/* Middle 3-Card Signal Strip */
+.rb-signal-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin-bottom: 1.35rem;
+}
+
+.rb-signal-card {
+    background-color: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 1rem 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.rb-signal-label {
+    font-size: 0.76rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+}
+
+.rb-signal-value {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.4;
+}
+
+.rb-signal-sub {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    line-height: 1.45;
+}
+
+.rb-channel-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.38rem;
+    margin-top: 0.15rem;
+}
+
+.rb-channel-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+}
+
+.rb-channel-pill.has-hits {
+    border-color: rgba(16, 185, 129, 0.45);
+    color: #059669;
+    background-color: rgba(16, 185, 129, 0.08);
+}
+
+[data-theme="dark"] .rb-channel-pill.has-hits {
+    color: #34D399;
+}
+
+.rb-risk-badge {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 800;
+}
+
+.rb-risk-low { background: rgba(16, 185, 129, 0.15); color: #059669; }
+.rb-risk-moderate { background: rgba(245, 158, 11, 0.18); color: #d97706; }
+.rb-risk-high { background: rgba(239, 68, 68, 0.16); color: #dc2626; }
+
+[data-theme="dark"] .rb-risk-low { color: #34D399; }
+[data-theme="dark"] .rb-risk-moderate { color: #FBBF24; }
+[data-theme="dark"] .rb-risk-high { color: #F87171; }
+
+/* Filterable Evidence Pills & Open Source Button */
+.rb-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 1rem;
+}
+
+.rb-filter-pill {
+    padding: 0.38rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-color);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.rb-filter-pill:hover {
+    border-color: var(--accent);
+    color: var(--text-primary);
+}
+
+.rb-filter-pill.is-active {
+    background-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    border-color: var(--btn-primary-bg);
+}
+
+.rb-open-source-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    color: var(--accent);
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.rb-open-source-btn:hover {
+    border-color: var(--accent);
+    background-color: rgba(56, 189, 248, 0.08);
 }
 
 

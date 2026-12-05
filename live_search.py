@@ -488,19 +488,40 @@ def retrieve_claim_evidence(claim_text: str, headline: str = "", timeout_budget:
 
     primary_query = queries[0]
     if len(queries) == 1:
-        return primary_query, _msv.live_search_by_keywords(primary_query, timeout_budget=timeout_budget)
+        articles = _msv.live_search_by_keywords(primary_query, timeout_budget=timeout_budget)
+        return primary_query, articles
 
     all_hits = []
+    merged_stats = {
+        "Google News": {"hits": 0, "status": "checked"},
+        "Fact-Checkers": {"hits": 0, "status": "checked"},
+        "GDELT": {"hits": 0, "status": "checked"},
+        "PIB": {"hits": 0, "status": "checked"},
+        "Wikipedia": {"hits": 0, "status": "checked"},
+    }
     sub_budget = max(1.0, float(timeout_budget) - 0.15)
+
+    def _run_with_stats(q_str):
+        arts = _msv.live_search_by_keywords(q_str, timeout_budget=sub_budget)
+        st = _msv.get_last_channel_stats()
+        return arts, st
+
     executor = ThreadPoolExecutor(max_workers=len(queries[:2]))
     try:
-        futs = [executor.submit(_msv.live_search_by_keywords, q, sub_budget) for q in queries[:2]]
+        futs = [executor.submit(_run_with_stats, q) for q in queries[:2]]
         done, not_done = wait(futs, timeout=float(timeout_budget))
         for fut in done:
             try:
-                res = fut.result()
+                res, st = fut.result()
                 if res:
                     all_hits.extend(res)
+                for k, v in (st or {}).items():
+                    if k in merged_stats:
+                        merged_stats[k]["hits"] += int(v.get("hits", 0))
+                        if v.get("hits", 0) > 0:
+                            merged_stats[k]["status"] = "ok"
+                        elif merged_stats[k]["status"] == "checked" and v.get("status") in ("timeout", "error"):
+                            merged_stats[k]["status"] = v["status"]
             except Exception as e:
                 print(f"[retrieve_claim_evidence] Worker error: {e}")
         for fut in not_done:
@@ -508,6 +529,7 @@ def retrieve_claim_evidence(claim_text: str, headline: str = "", timeout_budget:
     finally:
         executor.shutdown(wait=False, cancel_futures=True)
 
+    _msv._last_channel_stats_tls.stats = merged_stats
     return primary_query, deduplicate_articles(all_hits, query=" ".join(queries[:2]))
 
 
@@ -582,6 +604,7 @@ def fact_check_claim(claim: str, use_cache: bool = True):
 
         formatted_articles = helper._format_supporting_sources(top_articles, data["source_stances"])
         urls = [a["url"] for a in formatted_articles if a.get("url")]
+        from multi_source_verifier import get_last_channel_stats
 
         payload = {
             "verdict": data["verdict"],
@@ -600,6 +623,7 @@ def fact_check_claim(claim: str, use_cache: bool = True):
             "raw_articles": formatted_articles,
             "extracted_query": query,
             "url_info": url_info,
+            "channel_stats": get_last_channel_stats(),
             "mode": mode,
             "offline_fallback": offline_fallback,
             "cached": False,

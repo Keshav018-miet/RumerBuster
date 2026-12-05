@@ -2,26 +2,30 @@
 
 {% block content %}
 <h2>News Analysis &amp; Multi-Source RAG Verification</h2>
-<p class="card-desc">Cross-reference headlines, full paragraphs, or channel links against live news outlets, fact-checkers, PIB releases, and Gemini RAG.</p>
+<p class="card-desc">Paste any news headline, WhatsApp forward, paragraph, or public article URL (`https://...`) to cross-check it in real time across trusted newsrooms, official press releases, and fact-checkers.</p>
 
 <div class="card" style="margin-top: 1rem;">
     <form id="news-verify-form" method="POST" action="{{ url_for('news_analysis') }}">
         <div class="form-group">
             <label for="headline">Article Headline (Optional)</label>
-            <input type="text" id="headline" name="headline" class="form-control" placeholder="e.g. RBI Monetary Policy Committee keeps repo rate unchanged...">
+            <input type="text" id="headline" name="headline" class="form-control" maxlength="300" placeholder="e.g. RBI Monetary Policy Committee keeps repo rate unchanged...">
         </div>
 
         <div class="form-group">
             <label for="channel_url">Source / Channel Link or Handle (Optional)</label>
-            <input type="text" id="channel_url" name="channel_url" class="form-control" placeholder="e.g. https://pib.gov.in, https://reuters.com, https://t.me/DSquadOfficial">
+            <input type="text" id="channel_url" name="channel_url" class="form-control" maxlength="300" placeholder="e.g. https://pib.gov.in, https://reuters.com, https://t.me/DSquadOfficial">
             <small style="color: var(--text-secondary); display: block; margin-top: 0.25rem;">
-                💡 Enter official news domains or social handles to audit publisher credibility alongside live claim verification.
+                💡 Optional: Add the channel or domain where you saw this news to audit source credibility.
             </small>
         </div>
 
-        <div class="form-group" style="margin-bottom: 0.5rem;">
-            <label for="news_text">Full News Text / Claim Content (Required)</label>
-            <textarea id="news_text" name="news_text" class="form-control" required placeholder="Paste a headline, sentence, or full news paragraph here to verify..."></textarea>
+        <div class="form-group" style="margin-bottom: 0.45rem;">
+            <label for="news_text">Claim, Paragraph, or Public Article URL (Required)</label>
+            <textarea id="news_text" name="news_text" class="form-control" maxlength="3000" required placeholder="Paste a breaking headline, multi-sentence forward, or public https://... news link here..."></textarea>
+            <div class="rb-char-row">
+                <span>Supports plain text or public <code>http(s)://</code> URLs</span>
+                <span id="news-char-counter">0 / 3,000 characters</span>
+            </div>
         </div>
 
         <!-- 3 One-Click Demo Sample Buttons -->
@@ -35,7 +39,7 @@
                 </button>
                 <button type="button" class="rb-sample-btn"
                     data-headline="UNESCO National Anthem Claim"
-                    data-claim="Viral WhatsApp forward claims UNESCO declared Indian national anthem Jana Gana Mana as the best anthem in the world.">
+                    data-claim="URGENT WHATSAPP ALERT!! Breaking today: UNESCO declared Indian national anthem Jana Gana Mana as the best anthem in the world.">
                     <span class="rb-dot rb-dot-fake"></span> Viral Debunked Rumor
                 </button>
                 <button type="button" class="rb-sample-btn"
@@ -46,8 +50,11 @@
             </div>
         </div>
 
-        <button type="submit" id="news-submit-btn" class="btn">Analyze &amp; Verify News</button>
+        <button type="submit" id="news-submit-btn" class="btn">Verify News &amp; Check Proof</button>
     </form>
+
+    <!-- Friendly Inline Error Display -->
+    <div id="news-error-container" style="display: none;"></div>
 
     <!-- Clean 3-Step Live Loading State -->
     <div id="news-loading-stepper" class="rb-stepper-box" style="display: none;">
@@ -68,7 +75,7 @@
         </div>
     </div>
 
-    <!-- Structured Verification Output -->
+    <!-- Public-Ready Structured Verification Output -->
     <div id="news-result-container" style="display: none; margin-top: 1.75rem;"></div>
 </div>
 
@@ -77,7 +84,8 @@ document.addEventListener('DOMContentLoaded', () => {
     window.RumorBusterVerify.bindSampleClaimButtons({
         textId: 'news_text',
         headlineId: 'headline',
-        channelId: 'channel_url'
+        channelId: 'channel_url',
+        counterId: 'news-char-counter'
     });
 
     const form = document.getElementById('news-verify-form');
@@ -87,12 +95,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        window.RumorBusterVerify.clearInlineError('news-error-container');
+
         const text = document.getElementById('news_text').value.trim();
         const headline = document.getElementById('headline').value.trim();
         const channelUrl = document.getElementById('channel_url').value.trim();
 
         if (!text) {
-            alert('Please enter news text or a claim to analyze.');
+            window.RumorBusterVerify.showInlineError('news-error-container', 'Please enter a news claim, paragraph, or public article URL to verify.');
+            return;
+        }
+        if (text.length > 3000) {
+            window.RumorBusterVerify.showInlineError('news-error-container', 'Input exceeds the 3,000-character limit. Please shorten your claim before submitting.');
             return;
         }
 
@@ -119,14 +133,14 @@ document.addEventListener('DOMContentLoaded', () => {
             stepper.finish();
 
             if (!response.ok || data.error) {
-                alert(data.error || 'Verification failed. Please try again.');
+                window.RumorBusterVerify.showInlineError('news-error-container', data.error || 'Verification could not be completed. Please try again.');
             } else {
                 window.RumorBusterVerify.renderVerificationResult('news-result-container', data);
             }
         } catch (err) {
             stepper.finish();
             console.error(err);
-            alert('A network error occurred during verification.');
+            window.RumorBusterVerify.showInlineError('news-error-container', 'A network error occurred during verification. Please check your connection and retry.');
         } finally {
             submitBtn.disabled = false;
         }

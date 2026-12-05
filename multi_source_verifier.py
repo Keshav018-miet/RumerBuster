@@ -755,10 +755,34 @@ def deduplicate_articles(articles: list, query: str = "") -> list:
     return deduped
 
 
+_last_channel_stats_tls = threading.local()
+
+
+def get_last_channel_stats() -> dict:
+    """Returns per-channel hit counts & statuses from the latest concurrent search on this thread."""
+    stats = getattr(_last_channel_stats_tls, "stats", None)
+    return dict(stats) if isinstance(stats, dict) else {}
+
+
+def _bucket_for_task(task_name: str) -> str:
+    if task_name.startswith("google_news"):
+        return "Google News"
+    if task_name in ("factcheck_rss", "google_factcheck_api"):
+        return "Fact-Checkers"
+    if task_name == "gdelt":
+        return "GDELT"
+    if task_name == "pib_rss":
+        return "PIB"
+    if task_name == "wikipedia":
+        return "Wikipedia"
+    return "Other News"
+
+
 def _run_concurrent_sources(search_query: str, timeframe_24h: bool = False, timeout_budget: float = None) -> list:
     """
     Executes all free + configured verification sources in parallel with a hard
     non-blocking ThreadPool wait budget so no single slow source can hang.
+    Also records per-channel live hit counts on thread-local storage.
     """
     tasks = [
         ("google_news_in_7d", lambda: fetch_google_news_rss(
@@ -783,6 +807,14 @@ def _run_concurrent_sources(search_query: str, timeframe_24h: bool = False, time
     if os.getenv("GOOGLE_FACT_CHECK_API_KEY") or GOOGLE_FACT_CHECK_API_KEY:
         tasks.append(("google_factcheck_api", lambda: fetch_google_factcheck_api(search_query, limit=5)))
 
+    channel_stats = {
+        "Google News": {"hits": 0, "status": "checked"},
+        "Fact-Checkers": {"hits": 0, "status": "checked"},
+        "GDELT": {"hits": 0, "status": "checked"},
+        "PIB": {"hits": 0, "status": "checked"},
+        "Wikipedia": {"hits": 0, "status": "checked"},
+    }
+
     wait_limit = PARALLEL_WAIT_BUDGET_SECONDS
     if timeout_budget is not None:
         wait_limit = max(0.5, min(PARALLEL_WAIT_BUDGET_SECONDS, float(timeout_budget)))
@@ -793,19 +825,30 @@ def _run_concurrent_sources(search_query: str, timeframe_24h: bool = False, time
         future_map = {executor.submit(fn): name for name, fn in tasks}
         done, not_done = wait(future_map.keys(), timeout=wait_limit)
         for fut in done:
+            name = future_map.get(fut, "source")
+            bucket = _bucket_for_task(name)
             try:
                 res = fut.result()
                 if res:
                     all_articles.extend(res)
+                    if bucket in channel_stats:
+                        channel_stats[bucket]["hits"] += len(res)
+                        channel_stats[bucket]["status"] = "ok"
             except Exception as e:
-                name = future_map.get(fut, "source")
                 print(f"[{name}] Worker error: {e}")
+                if bucket in channel_stats and channel_stats[bucket]["hits"] == 0:
+                    channel_stats[bucket]["status"] = "error"
         for fut in not_done:
+            name = future_map.get(fut, "source")
+            bucket = _bucket_for_task(name)
+            if bucket in channel_stats and channel_stats[bucket]["hits"] == 0:
+                channel_stats[bucket]["status"] = "timeout"
             fut.cancel()
     finally:
         # Never block on slow background sockets during shutdown
         executor.shutdown(wait=False, cancel_futures=True)
 
+    _last_channel_stats_tls.stats = channel_stats
     return deduplicate_articles(all_articles, query=search_query)
 
 
