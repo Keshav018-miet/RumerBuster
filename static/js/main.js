@@ -175,6 +175,11 @@ window.RumorBusterVerify = (function() {
         if (isOffline) modeLabel = 'Offline Fallback (TF-IDF ML)';
         else if (data.mode === 'rag_live') modeLabel = 'Gemini 2.5 Flash RAG';
 
+        const viralRisk = data.viral_risk || '';
+        const outOfContextDate = Boolean(data.out_of_context_date);
+        const isCached = Boolean(data.cached);
+        const atomicClaims = Array.isArray(data.atomic_claims) ? data.atomic_claims : [];
+
         // Compute consensus counts
         let supportCount = 0;
         let refuteCount = 0;
@@ -224,12 +229,36 @@ window.RumorBusterVerify = (function() {
             `;
         }
 
+        if (outOfContextDate) {
+            html += `
+                <div class="rb-offline-banner" role="alert" style="border-color: rgba(239, 68, 68, 0.45); background-color: rgba(239, 68, 68, 0.1); color: #dc2626;">
+                    <span>⏳</span>
+                    <div>
+                        <strong>Recycled / Out-of-Context Date Alert:</strong> This claim frames older archived events as breaking today. Compare article publication timestamps carefully.
+                    </div>
+                </div>
+            `;
+        }
+
+        if (data.url_info && data.url_info.note) {
+            html += `
+                <div class="rb-offline-banner" role="status" style="border-color: rgba(56, 189, 248, 0.45); background-color: rgba(56, 189, 248, 0.1); color: var(--text-primary);">
+                    <span>🔗</span>
+                    <div>${escapeHtml(data.url_info.note)}</div>
+                </div>
+            `;
+        }
+
+        const riskBadgeColor = viralRisk === 'High' ? '#ef4444' : (viralRisk === 'Moderate' ? '#f59e0b' : '#10b981');
+
         html += `
             <div class="rb-verdict-banner ${verdictClass}">
                 <div class="rb-verdict-top">
                     <div class="rb-verdict-label-wrap">
                         <span class="rb-verdict-pill"><span>${verdictIcon}</span> ${escapeHtml(verdict)}</span>
                         <span class="rb-mode-pill">${escapeHtml(modeLabel)}</span>
+                        ${viralRisk ? `<span class="rb-mode-pill" style="color:${riskBadgeColor}; border-color:${riskBadgeColor}40;">Viral Risk: ${escapeHtml(viralRisk)}</span>` : ''}
+                        ${isCached ? `<span class="rb-mode-pill">⚡ Cached</span>` : ''}
                     </div>
                     <span class="rb-conf-metric">Confidence: ${conf}%</span>
                 </div>
@@ -243,6 +272,30 @@ window.RumorBusterVerify = (function() {
                 ${consensusParts.join(' &nbsp;·&nbsp; ')}
             </div>
         `;
+
+        if (data.whats_true || data.whats_false_or_missing) {
+            html += `
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 0.75rem; margin-bottom: 1.25rem;">
+                    ${data.whats_true ? `<div style="padding:0.85rem 1rem; border-radius:8px; border:1px solid rgba(16,185,129,0.35); background:rgba(16,185,129,0.06); font-size:0.86rem;"><strong style="color:#059669; display:block; margin-bottom:0.25rem;">✔ What's True / Verified</strong>${escapeHtml(data.whats_true)}</div>` : ''}
+                    ${data.whats_false_or_missing ? `<div style="padding:0.85rem 1rem; border-radius:8px; border:1px solid rgba(239,68,68,0.35); background:rgba(239,68,68,0.06); font-size:0.86rem;"><strong style="color:#dc2626; display:block; margin-bottom:0.25rem;">✖ What's False / Missing</strong>${escapeHtml(data.whats_false_or_missing)}</div>` : ''}
+                </div>
+            `;
+        }
+
+        if (atomicClaims.length > 0) {
+            html += `
+                <div style="margin-bottom: 1.25rem; padding: 0.9rem 1.1rem; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-color);">
+                    <div style="font-size:0.82rem; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin-bottom:0.55rem;">🔍 Claim Breakdown</div>
+                    <div style="display:flex; flex-direction:column; gap:0.45rem;">
+                        ${atomicClaims.map(ac => {
+                            const st = ac.status || 'Unverified';
+                            const cls = st === 'Supported' ? 'rb-stance-supports' : (st === 'Refuted' ? 'rb-stance-refutes' : 'rb-stance-mentions');
+                            return `<div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; font-size:0.86rem;"><span>${escapeHtml(ac.claim)}</span><span class="rb-stance-pill ${cls}">${escapeHtml(st)}</span></div>`;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
 
         if (data.source_verification && data.source_verification.provided) {
             const sv = data.source_verification;

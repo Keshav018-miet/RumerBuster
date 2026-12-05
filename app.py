@@ -1,6 +1,8 @@
 import os
+import time
 import uuid
 import secrets
+import threading
 from functools import wraps
 from flask import Flask, render_template, request, redirect, url_for, flash, session, send_from_directory
 from werkzeug.utils import secure_filename
@@ -154,6 +156,54 @@ def project_summary_pdf():
 
 ALLOWED_EXTENSIONS_IMAGE = {'png', 'jpg', 'jpeg'}
 ALLOWED_EXTENSIONS_VIDEO = {'mp4', 'avi', 'mov'}
+MAX_CLAIM_CHARS = 3000
+RATE_LIMIT_MAX_REQUESTS = 15
+RATE_LIMIT_WINDOW_SECONDS = 300
+
+
+class InMemoryRateLimiter:
+    """Thread-safe sliding-window per-IP rate limiter to protect public quotas."""
+
+    def __init__(self, max_requests: int = RATE_LIMIT_MAX_REQUESTS, window_seconds: int = RATE_LIMIT_WINDOW_SECONDS):
+        self.max_requests = int(max_requests)
+        self.window_seconds = int(window_seconds)
+        self._hits = {}
+        self._lock = threading.Lock()
+
+    def check(self, client_ip: str) -> tuple:
+        now = time.monotonic()
+        cutoff = now - self.window_seconds
+        key = client_ip or "unknown"
+        with self._lock:
+            timestamps = [t for t in self._hits.get(key, []) if t > cutoff]
+            if len(timestamps) >= self.max_requests:
+                retry_after = max(1, int(self.window_seconds - (now - timestamps[0])) + 1)
+                self._hits[key] = timestamps
+                return False, retry_after
+            timestamps.append(now)
+            self._hits[key] = timestamps
+            # Periodic pruning of stale IP buckets
+            if len(self._hits) > 1000:
+                stale = [k for k, v in self._hits.items() if not v or v[-1] <= cutoff]
+                for k in stale:
+                    self._hits.pop(k, None)
+            return True, 0
+
+    def reset(self):
+        with self._lock:
+            self._hits.clear()
+
+
+verify_rate_limiter = InMemoryRateLimiter()
+
+
+def _get_client_ip() -> str:
+    return (
+        request.headers.get('CF-Connecting-IP')
+        or request.headers.get('X-Forwarded-For', '').split(',')[0].strip()
+        or request.remote_addr
+        or '127.0.0.1'
+    )
 
 def allowed_file(filename, allowed_set):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in allowed_set
@@ -272,17 +322,50 @@ def news_analysis():
 
         if not text:
             if is_ajax:
-                return {"error": "Please enter news text or a claim to verify."}, 400
+                return {"error": "Please enter news text, a claim, or a public article URL to verify."}, 400
             flash('Please enter news text to analyze.', 'error')
             return redirect(request.url)
 
-        # Analyze via RAG + ML Pipeline
         full_text = f"{headline}. {text}" if headline else text
-        result = get_nlp_model().predict(full_text, channel_url=channel_url)
+        if len(full_text) > MAX_CLAIM_CHARS or len(text) > MAX_CLAIM_CHARS:
+            msg = (
+                f"Input exceeds the {MAX_CLAIM_CHARS:,}-character limit "
+                f"(received {max(len(full_text), len(text)):,} characters). "
+                "Please shorten the claim or paste an article headline/summary."
+            )
+            if is_ajax:
+                return {"error": msg}, 400
+            flash(msg, 'error')
+            return redirect(request.url)
 
-        from live_search import _active_channel_count
+        allowed, retry_after = verify_rate_limiter.check(_get_client_ip())
+        if not allowed:
+            msg = (
+                f"Rate limit exceeded: max {RATE_LIMIT_MAX_REQUESTS} verification checks per "
+                f"{RATE_LIMIT_WINDOW_SECONDS // 60} minutes. Please try again in {retry_after}s."
+            )
+            if is_ajax:
+                return {"error": msg, "retry_after_seconds": retry_after}, 429
+            flash(msg, 'error')
+            return redirect(request.url)
+
+        from live_search import UnsafeUrlError, _active_channel_count
+        try:
+            result = get_nlp_model().predict(full_text, channel_url=channel_url)
+        except UnsafeUrlError as ue:
+            if is_ajax:
+                return {"error": str(ue)}, 400
+            flash(str(ue), 'error')
+            return redirect(request.url)
+        except Exception as exc:
+            print(f"[news_analysis] Verification error: {exc}")
+            msg = "Unable to complete verification right now due to a temporary service error. Please try again."
+            if is_ajax:
+                return {"error": msg}, 500
+            flash(msg, 'error')
+            return redirect(request.url)
+
         channels_checked = _active_channel_count()
-
         record_id = str(uuid.uuid4())
         supporting = result.get("supporting_sources") or []
 
@@ -292,7 +375,14 @@ def news_analysis():
             "source_verification": result.get("source_verification"),
             "mode": result.get("mode", "offline_fallback"),
             "offline_fallback": bool(result.get("offline_fallback", False)),
+            "cached": bool(result.get("cached", False)),
+            "viral_risk": result.get("viral_risk", "Low"),
+            "out_of_context_date": bool(result.get("out_of_context_date", False)),
+            "whats_true": result.get("whats_true", ""),
+            "whats_false_or_missing": result.get("whats_false_or_missing", ""),
+            "atomic_claims": result.get("atomic_claims", []),
             "source_stances": result.get("source_stances", []),
+            "url_info": result.get("url_info"),
             "summary": result.get("summary") or result.get("fact_check_info", ""),
             "channels_checked": channels_checked,
         }
@@ -303,7 +393,7 @@ def news_analysis():
             'record_id': record_id,
             'analysis_type': 'News Analysis',
             'input_name': headline if headline else (text[:55] + "..." if len(text) > 55 else text),
-            'file_type': 'text',
+            'file_type': 'url' if result.get('url_info') else 'text',
             'file_size': len(full_text),
             'sha256_hash': None,
             'perceptual_hash': None,
@@ -321,13 +411,20 @@ def news_analysis():
                 "report_url": url_for('report', record_id=record_id),
                 "verdict": result.get("verdict") or result.get("prediction"),
                 "confidence": result.get("confidence", 0),
+                "viral_risk": result.get("viral_risk", "Low"),
+                "out_of_context_date": bool(result.get("out_of_context_date", False)),
+                "whats_true": result.get("whats_true", ""),
+                "whats_false_or_missing": result.get("whats_false_or_missing", ""),
+                "atomic_claims": result.get("atomic_claims", []),
                 "summary": result.get("summary") or result.get("fact_check_info", ""),
                 "source_stances": result.get("source_stances", []),
                 "raw_articles": supporting,
                 "supporting_sources": supporting,
+                "url_info": result.get("url_info"),
                 "source_verification": result.get("source_verification"),
                 "mode": result.get("mode", "offline_fallback"),
                 "offline_fallback": bool(result.get("offline_fallback", False)),
+                "cached": bool(result.get("cached", False)),
                 "channels_checked": channels_checked,
             }
 
@@ -524,38 +621,65 @@ def live_fact_check_ui():
 @app.route('/verify/live', methods=['POST'])
 @login_required
 def verify_live():
-    data = request.get_json()
+    data = request.get_json(silent=True)
     if not data or 'claim' not in data:
-        return {"error": "Missing claim text"}, 400
-        
-    claim = data['claim'].strip()
+        return {"error": "Missing claim text or URL."}, 400
+
+    claim = str(data['claim']).strip()
     if not claim:
-        return {"error": "Claim text cannot be empty"}, 400
-        
-    # Execute RAG Pipeline
-    from live_search import fact_check_claim
-    result = fact_check_claim(claim)
-    
-    # Generate a unique record ID
+        return {"error": "Claim text cannot be empty."}, 400
+
+    if len(claim) > MAX_CLAIM_CHARS:
+        return {
+            "error": (
+                f"Input exceeds the {MAX_CLAIM_CHARS:,}-character limit "
+                f"(received {len(claim):,} characters). Please shorten your claim."
+            )
+        }, 400
+
+    allowed, retry_after = verify_rate_limiter.check(_get_client_ip())
+    if not allowed:
+        return {
+            "error": (
+                f"Rate limit exceeded: max {RATE_LIMIT_MAX_REQUESTS} checks per "
+                f"{RATE_LIMIT_WINDOW_SECONDS // 60} minutes. Please retry in {retry_after}s."
+            ),
+            "retry_after_seconds": retry_after,
+        }, 429
+
+    # Execute RAG Pipeline safely
+    from live_search import fact_check_claim, UnsafeUrlError
+    try:
+        result = fact_check_claim(claim)
+    except UnsafeUrlError as ue:
+        return {"error": str(ue)}, 400
+    except Exception as exc:
+        print(f"[verify_live] Verification error: {exc}")
+        return {"error": "Live verification encountered a temporary issue. Please try again shortly."}, 500
+
     record_id = str(uuid.uuid4())
-    
-    # Prepare metadata for logging
     raw_articles = result.get("raw_articles", [])
     metadata = {
         "supporting_sources": raw_articles if raw_articles else result.get("supporting_sources", []),
         "reasoning": result.get("summary") or result.get("reasoning", ""),
         "mode": result.get("mode", "offline_fallback"),
         "offline_fallback": bool(result.get("offline_fallback", False)),
+        "cached": bool(result.get("cached", False)),
+        "viral_risk": result.get("viral_risk", "Low"),
+        "out_of_context_date": bool(result.get("out_of_context_date", False)),
+        "whats_true": result.get("whats_true", ""),
+        "whats_false_or_missing": result.get("whats_false_or_missing", ""),
+        "atomic_claims": result.get("atomic_claims", []),
         "source_stances": result.get("source_stances", []),
-        "channels_checked": result.get("channels_checked", 9),
+        "url_info": result.get("url_info"),
+        "channels_checked": result.get("channels_checked", 10),
     }
 
-    # Construct DB record
     record_data = {
         'record_id': record_id,
         'analysis_type': 'Live Web RAG Verification',
         'input_name': claim[:50] + "..." if len(claim) > 50 else claim,
-        'file_type': 'text',
+        'file_type': 'url' if result.get('url_info') else 'text',
         'file_size': len(claim),
         'sha256_hash': None,
         'perceptual_hash': None,
@@ -565,24 +689,29 @@ def verify_live():
         'fact_check_info': result.get('summary') or result.get('reasoning', '')
     }
 
-    # Save to forensic_records
     save_record(record_data)
 
-    # Return unified JSON payload to frontend
     return {
         "verdict": result.get("verdict") or result.get("verification_status"),
         "verification_status": result.get("verification_status"),
         "confidence": result.get("confidence", result.get("confidence_score", 0)),
         "confidence_score": result.get("confidence_score", 0),
+        "viral_risk": result.get("viral_risk", "Low"),
+        "out_of_context_date": bool(result.get("out_of_context_date", False)),
+        "whats_true": result.get("whats_true", ""),
+        "whats_false_or_missing": result.get("whats_false_or_missing", ""),
+        "atomic_claims": result.get("atomic_claims", []),
         "summary": result.get("summary") or result.get("reasoning", ""),
         "reasoning": result.get("reasoning", ""),
         "source_stances": result.get("source_stances", []),
         "supporting_sources": result.get("supporting_sources", []),
         "raw_articles": raw_articles,
         "extracted_query": result.get("extracted_query", ""),
+        "url_info": result.get("url_info"),
         "mode": result.get("mode", "offline_fallback"),
         "offline_fallback": bool(result.get("offline_fallback", False)),
-        "channels_checked": result.get("channels_checked", 9),
+        "cached": bool(result.get("cached", False)),
+        "channels_checked": result.get("channels_checked", 10),
         "record_id": record_id,
         "report_url": url_for('report', record_id=record_id),
         "ai_disabled": result.get("ai_disabled", False),

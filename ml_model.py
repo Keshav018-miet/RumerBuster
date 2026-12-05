@@ -2,8 +2,12 @@ import os
 import re
 import time
 import json
+from datetime import datetime, timezone, timedelta
+from email.utils import parsedate_to_datetime
 from concurrent.futures import ThreadPoolExecutor, wait
 from dotenv import load_dotenv
+
+from multi_source_verifier import CLAIM_VERIFICATION_CACHE
 
 try:
     from google import genai
@@ -30,6 +34,8 @@ VERDICT_FAKE = "Likely Fake / Misleading"
 VERDICT_UNVERIFIED = "Unverified / Insufficient Evidence"
 VALID_VERDICTS = {VERDICT_REAL, VERDICT_FAKE, VERDICT_UNVERIFIED}
 VALID_STANCES = {"Supports", "Refutes", "Mentions"}
+VALID_ATOMIC_STATUSES = {"Supported", "Refuted", "Unverified"}
+VALID_VIRAL_RISKS = {"Low", "Moderate", "High"}
 
 DEBUNK_MARKERS = (
     "rating: false",
@@ -50,6 +56,199 @@ DEBUNK_MARKERS = (
     "no, ",
     "fact check:",
 )
+
+VIRAL_BAIT_PATTERNS = (
+    r"\burgent\b",
+    r"\bbreaking\s*(?:news|now|alert|today)?[!:\-]*",
+    r"\bshare\s+(?:this|fast|immediately|before\s+(?:it\s+is\s+)?deleted)\b",
+    r"\bforward\s+(?:to|as\s+received|this\s+to\s+everyone|immediately)\b",
+    r"\bwhatsapp\b",
+    r"\bmust\s+(?:watch|read|share)\b",
+    r"\b100%\s*(?:true|real|confirmed)\b",
+    r"\bshocking\b",
+    r"\bmiracle\s+cure\b",
+    r"\bsecretly\b",
+    r"\bgovt\s+hiding\b",
+    r"\bdoctors\s+hate\b",
+    r"!!+",
+)
+
+RECENCY_ASSERTION_PATTERNS = (
+    r"\btoday\b",
+    r"\bjust\s+now\b",
+    r"\bright\s+now\b",
+    r"\bhappening\s+now\b",
+    r"\bthis\s+morning\b",
+    r"\btonight\b",
+    r"\byesterday\b",
+    r"\bbreaking\b",
+    r"\blatest\s+update\b",
+    r"\bviral\s+today\b",
+)
+
+
+def _get_current_dates():
+    """Returns exact current UTC datetime and formatted UTC + IST date strings."""
+    now_utc = datetime.now(timezone.utc)
+    ist_tz = timezone(timedelta(hours=5, minutes=30))
+    now_ist = now_utc.astimezone(ist_tz)
+    return {
+        "now_utc": now_utc,
+        "utc_str": now_utc.strftime("%Y-%m-%d %H:%M UTC"),
+        "ist_str": now_ist.strftime("%Y-%m-%d %H:%M IST"),
+    }
+
+
+def _parse_article_date(date_str: str):
+    """Best-effort parser for RSS RFC-2822 and ISO-8601 timestamps -> timezone-aware UTC datetime."""
+    if not date_str or not isinstance(date_str, str):
+        return None
+    s = date_str.strip()
+    if not s:
+        return None
+    try:
+        dt = parsedate_to_datetime(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        pass
+    try:
+        iso = s.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(iso)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        pass
+    m = re.search(r"(\d{4}-\d{2}-\d{2})", s)
+    if m:
+        try:
+            return datetime.strptime(m.group(1), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        except Exception:
+            pass
+    return None
+
+
+def _detect_out_of_context_date(claim_text: str, articles: list, now_utc: datetime) -> bool:
+    """
+    Detects whether a claim asserts current/breaking recency while retrieved
+    news/fact-check reports are older than 45 days (recycled old news).
+    Ignores Wikipedia article edit timestamps since wiki edits are not news dates.
+    """
+    if not claim_text or not articles:
+        return False
+    low = claim_text.lower()
+    claims_recency = any(re.search(pat, low) for pat in RECENCY_ASSERTION_PATTERNS)
+    if not claims_recency:
+        return False
+
+    news_ages_days = []
+    debunk_ages_days = []
+    for art in articles:
+        pub_low = (art.get("publisher") or art.get("source") or "").strip().lower()
+        if pub_low == "wikipedia":
+            continue
+        dt = _parse_article_date(art.get("published_date") or art.get("published_time") or "")
+        if dt is not None:
+            age_days = (now_utc - dt).total_seconds() / 86400.0
+            news_ages_days.append(age_days)
+            if FakeNewsModel._has_explicit_debunk(art):
+                debunk_ages_days.append(age_days)
+
+    if debunk_ages_days and min(debunk_ages_days) > 45.0:
+        return True
+    if not news_ages_days:
+        return False
+    return min(news_ages_days) > 45.0
+
+
+def _assess_viral_risk(claim_text: str, verdict: str = VERDICT_UNVERIFIED, out_of_context_date: bool = False) -> str:
+    """
+    Evaluates viral manipulation risk ("Low", "Moderate", "High") from forward-bait,
+    urgency, all-caps ratio, fake/debunked verdict, or recycled-date context.
+    """
+    text = (claim_text or "").strip()
+    low = text.lower()
+    cue_hits = sum(1 for pat in VIRAL_BAIT_PATTERNS if re.search(pat, low))
+
+    alpha_chars = [c for c in text if c.isalpha()]
+    upper_ratio = (sum(1 for c in alpha_chars if c.isupper()) / len(alpha_chars)) if len(alpha_chars) >= 20 else 0.0
+    if upper_ratio > 0.45:
+        cue_hits += 1
+
+    if cue_hits >= 2 or (verdict == VERDICT_FAKE and (cue_hits >= 1 or out_of_context_date)):
+        return "High"
+    if cue_hits == 1 or verdict == VERDICT_FAKE or out_of_context_date:
+        return "Moderate"
+    return "Low"
+
+
+def _decompose_atomic_claims_heuristic(text: str, articles: list, overall_verdict: str) -> list:
+    """
+    Breaks a claim or multi-sentence forward into up to 3 atomic checkable sub-claims
+    (filtering out pure forward-bait lines) and evaluates each clause independently
+    against retrieved supporting vs refuting evidence.
+    """
+    clean = re.sub(r"\s+", " ", (text or "").strip())
+    if not clean:
+        return []
+
+    raw_parts = re.split(r"(?<=[.!?])\s+|\s*[\r\n;]+\s*|\s+\band\b\s+(?=[A-Z])", clean)
+    clauses = []
+    for part in raw_parts:
+        p = re.sub(
+            r"^(?:urgent(?:\s+whatsapp)?\s+alert|share\s+immediately\s+before\s+deleted|forward\s+to\s+everyone|breaking\s+today)\s*[!:\-]*\s*",
+            "",
+            part.strip(" \t\r\n.-"),
+            flags=re.I,
+        ).strip()
+        if not p or len(p) < 16:
+            continue
+        if len(p.split()) <= 6 and any(w in p.lower() for w in ("share", "deleted", "forward", "alert")):
+            continue
+        clauses.append(p[:220])
+        if len(clauses) == 3:
+            break
+    if not clauses:
+        clauses = [clean[:220]]
+
+    article_blobs = []
+    for a in articles[:10]:
+        blob = f"{a.get('title', '')} {a.get('snippet', '') or a.get('summary', '')}".lower()
+        is_debunk = FakeNewsModel._has_explicit_debunk(a)
+        is_credible = a.get("source_tier") in ("Official / Fact-Check", "Trusted News")
+        article_blobs.append((blob, is_debunk, is_credible))
+
+    atomic_list = []
+    for clause in clauses:
+        tokens = [
+            tok for tok in re.findall(r"[a-z0-9]{3,}", clause.lower())
+            if tok not in {"that", "this", "with", "from", "have", "were", "will", "about", "today", "claims", "viral", "also"}
+        ]
+        min_match = min(2, max(1, len(tokens)))
+        refuted_hit = any(
+            is_debunk and sum(1 for t in tokens if t in blob) >= min_match
+            for blob, is_debunk, _ in article_blobs
+        )
+        supported_hit = any(
+            (not is_debunk) and is_cred and sum(1 for t in tokens if t in blob) >= min_match
+            for blob, is_debunk, is_cred in article_blobs
+        )
+        if refuted_hit:
+            status = "Refuted"
+        elif supported_hit:
+            status = "Supported"
+        elif overall_verdict == VERDICT_FAKE and len(clauses) == 1:
+            status = "Refuted"
+        elif overall_verdict == VERDICT_REAL and len(clauses) == 1:
+            status = "Supported"
+        else:
+            status = "Unverified"
+
+        atomic_list.append({"claim": clause, "status": status})
+
+    return atomic_list[:3]
 
 
 class ChannelVerifier:
@@ -234,6 +433,22 @@ class FakeNewsModel:
         return normalized
 
     @staticmethod
+    def _normalize_atomic_claims(raw_atomic, fallback_text: str, articles: list, verdict: str) -> list:
+        normalized = []
+        if isinstance(raw_atomic, list):
+            for item in raw_atomic[:3]:
+                if isinstance(item, dict):
+                    c = (item.get("claim") or "").strip()
+                    st = item.get("status", "Unverified")
+                    if st not in VALID_ATOMIC_STATUSES:
+                        st = "Unverified"
+                    if c:
+                        normalized.append({"claim": c[:240], "status": st})
+        if normalized:
+            return normalized
+        return _decompose_atomic_claims_heuristic(fallback_text, articles, verdict)
+
+    @staticmethod
     def _format_supporting_sources(articles: list, source_stances: list) -> list:
         stance_map = {s["url"]: s["stance"] for s in source_stances}
         formatted = []
@@ -254,7 +469,8 @@ class FakeNewsModel:
     def _run_gemini_rag(self, claim: str, articles: list, source_verification: dict, timeout_budget: float = 3.2):
         """
         True RAG over retrieved multi-source articles using Gemini 2.5 Flash.
-        Respects remaining serverless deadline budget; returns None on timeout/failure.
+        Passes exact UTC/IST current dates + each source's publication date, decomposes
+        up to 3 atomic claims, assesses viral_risk, and returns strict JSON or None.
         """
         if not ai_client or not types or not articles:
             return None
@@ -263,15 +479,17 @@ class FakeNewsModel:
             print(f"[ml_model] Skipping Gemini RAG call (remaining budget {wait_limit:.2f}s < 0.8s).")
             return None
 
+        dates = _get_current_dates()
         evidence_lines = []
         for idx, art in enumerate(articles[:8], 1):
             pub = art.get("publisher") or art.get("source") or "Unknown"
             tier = art.get("source_tier", "General Web")
+            pub_date = art.get("published_date") or art.get("published_time") or "Unknown Date"
             title = art.get("title", "")
             snippet = art.get("snippet") or art.get("summary") or ""
             url = art.get("url", "")
             evidence_lines.append(
-                f"[{idx}] Publisher: {pub} | Tier: {tier}\n"
+                f"[{idx}] Publisher: {pub} | Tier: {tier} | Published: {pub_date}\n"
                 f"Title: {title}\n"
                 f"Snippet: {snippet}\n"
                 f"URL: {url}"
@@ -284,6 +502,8 @@ class FakeNewsModel:
         evidence_block = "\n\n".join(evidence_lines)
 
         prompt = f"""You are RumorBuster's senior forensic fact-checking RAG engine.
+Current Reference Date/Time: {dates['utc_str']} ({dates['ist_str']})
+
 Evaluate the USER CLAIM strictly against the RETRIEVED EVIDENCE below.
 
 USER CLAIM:
@@ -299,11 +519,13 @@ Rules:
    - "{VERDICT_REAL}"
    - "{VERDICT_FAKE}"
    - "{VERDICT_UNVERIFIED}"
-2. IMPORTANT: Do NOT mark a claim as "{VERDICT_FAKE}" merely because evidence is sparse or inconclusive — use "{VERDICT_UNVERIFIED}" whenever retrieved sources do not clearly confirm or refute the claim.
-3. FACT-CHECK DEBUNK WEIGHTING: If a Google Fact Check or any Fact-Checker / Trusted News article explicitly debunks the claim (e.g., Rating: False, Fake, Misleading, Hoax, Fact Check proving it untrue, or stating the event did NOT happen), weight that heavily and classify as "{VERDICT_FAKE}" with high confidence.
-4. confidence must be an integer 0-100 reflecting publisher tier ("Official / Fact-Check" > "Trusted News" > "General Web") and source consensus.
-5. summary must be a concise 2-3 sentence forensic explanation explicitly referencing the specific publishers/fact-checkers found in the evidence.
-6. source_stances must map EVERY retrieved source URL above to one of: "Supports", "Refutes", or "Mentions"."""
+   IMPORTANT: Do NOT mark a claim as "{VERDICT_FAKE}" merely because evidence is sparse or inconclusive — use "{VERDICT_UNVERIFIED}" whenever retrieved sources do not clearly confirm or refute it.
+2. FACT-CHECK DEBUNK WEIGHTING: If any Fact-Checker / Trusted News article explicitly debunks the claim (e.g., Rating: False, Fake, Misleading, Hoax, or proving it did NOT happen), weight that heavily toward "{VERDICT_FAKE}".
+3. RECYCLED OLD NEWS CHECK (`out_of_context_date`): Compare the Current Reference Date against each source's Published date. If the claim frames an old event (>30-45 days old or older year) as "breaking today / just happened / right now", set `out_of_context_date: true` and note it in `whats_false_or_missing`.
+4. ATOMIC CLAIM DECOMPOSITION (`atomic_claims`): Break multi-sentence claims/forwards into up to 3 atomic checkable sub-claims and rate each as "Supported", "Refuted", or "Unverified".
+5. VIRAL RISK (`viral_risk`): Rate "Low", "Moderate", or "High" based on urgency, forward-bait, sensationalism, or misinformation risk.
+6. Provide concise `whats_true`, `whats_false_or_missing`, and a 2-3 sentence `summary` referencing specific publishers/fact-checkers.
+7. Map EVERY retrieved source URL in `source_stances` to "Supports", "Refutes", or "Mentions"."""
 
         def _invoke():
             return ai_client.models.generate_content(
@@ -319,7 +541,28 @@ Rules:
                                 "enum": [VERDICT_REAL, VERDICT_FAKE, VERDICT_UNVERIFIED],
                             },
                             "confidence": {"type": "INTEGER"},
+                            "viral_risk": {
+                                "type": "STRING",
+                                "enum": ["Low", "Moderate", "High"],
+                            },
+                            "out_of_context_date": {"type": "BOOLEAN"},
+                            "whats_true": {"type": "STRING"},
+                            "whats_false_or_missing": {"type": "STRING"},
                             "summary": {"type": "STRING"},
+                            "atomic_claims": {
+                                "type": "ARRAY",
+                                "items": {
+                                    "type": "OBJECT",
+                                    "properties": {
+                                        "claim": {"type": "STRING"},
+                                        "status": {
+                                            "type": "STRING",
+                                            "enum": ["Supported", "Refuted", "Unverified"],
+                                        },
+                                    },
+                                    "required": ["claim", "status"],
+                                },
+                            },
                             "source_stances": {
                                 "type": "ARRAY",
                                 "items": {
@@ -335,7 +578,11 @@ Rules:
                                 },
                             },
                         },
-                        "required": ["verdict", "confidence", "summary", "source_stances"],
+                        "required": [
+                            "verdict", "confidence", "viral_risk", "out_of_context_date",
+                            "whats_true", "whats_false_or_missing", "summary",
+                            "atomic_claims", "source_stances",
+                        ],
                     },
                 ),
             )
@@ -355,7 +602,14 @@ Rules:
                 verdict = VERDICT_UNVERIFIED
             conf = int(max(0, min(100, int(parsed.get("confidence", 50)))))
             summary = (parsed.get("summary") or "").strip()
+            whats_true = (parsed.get("whats_true") or "").strip() or "No independently confirmed facts cited."
+            whats_false = (parsed.get("whats_false_or_missing") or "").strip() or "No missing or contradicted elements noted."
+            out_of_context = bool(parsed.get("out_of_context_date", False)) or _detect_out_of_context_date(
+                claim, articles[:8], dates["now_utc"]
+            )
+
             stances = self._normalize_stances(parsed.get("source_stances"), articles[:8])
+            atomic = self._normalize_atomic_claims(parsed.get("atomic_claims"), claim, articles[:8], verdict)
 
             # Safety enforcement for explicit Official / Fact-Check debunks
             official_debunks = [
@@ -368,10 +622,24 @@ Rules:
                     verdict = VERDICT_FAKE
                     conf = max(conf, 88)
 
+            viral_risk = parsed.get("viral_risk")
+            if viral_risk not in VALID_VIRAL_RISKS:
+                viral_risk = _assess_viral_risk(claim, verdict, out_of_context)
+            elif verdict == VERDICT_FAKE or out_of_context:
+                heuristic_risk = _assess_viral_risk(claim, verdict, out_of_context)
+                rank = {"Low": 0, "Moderate": 1, "High": 2}
+                if rank[heuristic_risk] > rank[viral_risk]:
+                    viral_risk = heuristic_risk
+
             return {
                 "verdict": verdict,
                 "confidence": conf,
+                "viral_risk": viral_risk,
+                "out_of_context_date": out_of_context,
+                "whats_true": whats_true,
+                "whats_false_or_missing": whats_false,
                 "summary": summary,
+                "atomic_claims": atomic,
                 "source_stances": stances,
             }
         except Exception as e:
@@ -380,12 +648,16 @@ Rules:
         finally:
             executor.shutdown(wait=False, cancel_futures=True)
 
-    def _synthesize_live_evidence_no_llm(self, articles: list) -> dict:
+    def _synthesize_live_evidence_no_llm(self, claim_text: str, articles: list) -> dict:
         """
         Deterministic multi-source evidence consensus used when live search succeeded
-        but Gemini API is unavailable or timed out (heavily weights Fact-Check debunks).
+        but Gemini API is unavailable or timed out (heavily weights Fact-Check debunks,
+        checks out_of_context_date, decomposes atomic claims, and computes viral_risk).
         """
         top_articles = articles[:8]
+        dates = _get_current_dates()
+        out_of_context = _detect_out_of_context_date(claim_text, top_articles, dates["now_utc"])
+
         debunk_hits = [
             a for a in top_articles
             if a.get("source_tier") in ("Official / Fact-Check", "Trusted News")
@@ -417,47 +689,67 @@ Rules:
 
         if debunk_hits:
             first_debunk = debunk_hits[0]
-            return {
-                "verdict": VERDICT_FAKE,
-                "confidence": 90 if first_debunk.get("source_tier") == "Official / Fact-Check" else 84,
-                "summary": (
-                    f"Fact-checking and reputable news sources ({pub_str}) explicitly refute or flag this claim "
-                    f"as false or misleading. Top debunking report from {first_debunk.get('publisher')}: "
-                    f"\"{first_debunk.get('title')}\"."
-                ),
-                "source_stances": stances,
-            }
-
-        if len(official_hits) >= 1 or len(trusted_hits) >= 2:
+            verdict = VERDICT_FAKE
+            conf = 90 if first_debunk.get("source_tier") == "Official / Fact-Check" else 84
+            summary = (
+                f"Fact-checking and reputable news sources ({pub_str}) explicitly refute or flag this claim "
+                f"as false or misleading. Top debunking report from {first_debunk.get('publisher')}: "
+                f"\"{first_debunk.get('title')}\"."
+            )
+            whats_true = "The referenced entities/topics exist in public discourse, as documented by retrieved sources."
+            whats_false = (
+                f"{first_debunk.get('publisher')} and corroborating fact-checkers explicitly refute the core claim"
+                + (" — moreover, the claim appears to recycle older coverage out of date context." if out_of_context else ".")
+            )
+        elif out_of_context and (official_hits or trusted_hits):
+            verdict = VERDICT_FAKE
+            conf = 82
+            summary = (
+                f"Matched news reports from {pub_str} show these events occurred in an older timeframe rather than "
+                f"breaking today ({dates['ist_str']}). Recycled news shared as new breaks timeline context."
+            )
+            whats_true = f"Historical coverage exists in {pub_str} matching the underlying event."
+            whats_false = "The claim asserts recent/breaking urgency for an older archived event (out-of-context date)."
+        elif len(official_hits) >= 1 or len(trusted_hits) >= 2:
+            verdict = VERDICT_REAL
             conf = 90 if official_hits else 85
-            return {
-                "verdict": VERDICT_REAL,
-                "confidence": conf,
-                "summary": (
-                    f"Multiple credible news and official publishers ({pub_str}) report matching coverage "
-                    f"corroborating key details of this claim. Top matched article: \"{top_articles[0].get('title')}\"."
-                ),
-                "source_stances": stances,
-            }
-
-        if len(trusted_hits) == 1:
-            return {
-                "verdict": VERDICT_REAL,
-                "confidence": 75,
-                "summary": (
-                    f"Credible news coverage from {trusted_hits[0].get('publisher')} aligns with elements of the claim "
-                    f"(alongside {pub_str}). Additional independent corroboration is recommended."
-                ),
-                "source_stances": stances,
-            }
-
-        return {
-            "verdict": VERDICT_UNVERIFIED,
-            "confidence": 45,
-            "summary": (
+            summary = (
+                f"Multiple credible news and official publishers ({pub_str}) report matching coverage "
+                f"corroborating key details of this claim. Top matched article: \"{top_articles[0].get('title')}\"."
+            )
+            whats_true = f"Corroborated by live coverage from {pub_str}."
+            whats_false = "No major contradictions detected across retrieved trusted sources."
+        elif len(trusted_hits) == 1:
+            verdict = VERDICT_REAL
+            conf = 75
+            summary = (
+                f"Credible news coverage from {trusted_hits[0].get('publisher')} aligns with elements of the claim "
+                f"(alongside {pub_str}). Additional independent corroboration is recommended."
+            )
+            whats_true = f"Core event reported by {trusted_hits[0].get('publisher')}."
+            whats_false = "Only one major trusted outlet matched directly; secondary details remain lightly corroborated."
+        else:
+            verdict = VERDICT_UNVERIFIED
+            conf = 45
+            summary = (
                 f"Retrieved general web references ({pub_str}), but no authoritative fact-checker or multiple "
                 f"trusted news outlets conclusively confirm or refute the specific claim."
-            ),
+            )
+            whats_true = f"Background topics appear in general web references ({pub_str})."
+            whats_false = "No verified newsroom or official press release confirms this specific claim."
+
+        atomic = _decompose_atomic_claims_heuristic(claim_text, top_articles, verdict)
+        viral_risk = _assess_viral_risk(claim_text, verdict, out_of_context)
+
+        return {
+            "verdict": verdict,
+            "confidence": conf,
+            "viral_risk": viral_risk,
+            "out_of_context_date": out_of_context,
+            "whats_true": whats_true,
+            "whats_false_or_missing": whats_false,
+            "summary": summary,
+            "atomic_claims": atomic,
             "source_stances": stances,
         }
 
@@ -487,9 +779,6 @@ Rules:
         else:
             combined_real_prob = text_real_prob
 
-        # Never label a claim Fake simply because no live news matched.
-        # Reserve Likely Fake in offline mode for strong known hoax patterns only;
-        # otherwise use "Unverified / Insufficient Evidence".
         fake_prob = 1.0 - combined_real_prob
         text_lower = text.lower()
         known_hoax_phrases = ("earth is flat", "drinking bleach", "lizard people", "cures covid", "cures all forms of cancer")
@@ -501,6 +790,8 @@ Rules:
                 f"Offline fallback mode: source link matches {source_verification.get('channel_name')}, "
                 f"though live news corroboration was unavailable ({reason_note})."
             )
+            whats_true = f"Source domain authenticated as {source_verification.get('channel_name')}."
+            whats_false = "Live web article cross-checking could not be completed."
         elif any(p in text_lower for p in known_hoax_phrases) or fake_prob >= 0.72:
             verdict = VERDICT_FAKE
             confidence = int(round(max(fake_prob, 0.75) * 100))
@@ -508,6 +799,8 @@ Rules:
                 f"Offline fallback mode: linguistic pattern matches known misinformation indicators "
                 f"({reason_note}). Independent live source verification is recommended."
             )
+            whats_true = "None confirmed offline."
+            whats_false = "Claim wording aligns with known misinformation / sensationalist templates."
         else:
             verdict = VERDICT_UNVERIFIED
             confidence = int(round(min(max(combined_real_prob, fake_prob) * 100, 60)))
@@ -515,32 +808,71 @@ Rules:
                 f"Insufficient live evidence was retrieved to confirm or refute this claim ({reason_note}). "
                 f"Evaluated in offline TF-IDF fallback mode without external corroboration."
             )
+            whats_true = "No external corroboration available offline."
+            whats_false = "Live sources could not be retrieved to confirm or debunk the claim."
+
+        atomic = _decompose_atomic_claims_heuristic(text, [], verdict)
+        viral_risk = _assess_viral_risk(text, verdict, False)
 
         return {
             "verdict": verdict,
             "prediction": verdict,
             "confidence": confidence,
+            "viral_risk": viral_risk,
+            "out_of_context_date": False,
+            "whats_true": whats_true,
+            "whats_false_or_missing": whats_false,
             "summary": summary,
             "fact_check_info": summary,
+            "atomic_claims": atomic,
             "source_stances": [],
             "mode": "offline_fallback",
             "offline_fallback": True,
+            "cached": False,
             "source_verification": source_verification,
             "supporting_sources": [],
         }
 
-    def predict(self, text, channel_url=None):
-        deadline = time.monotonic() + 7.5
-        source_verification = self.verifier.verify_source(channel_url)
-        q_budget = max(0.0, min(1.4, deadline - time.monotonic() - 5.2))
-        query = self.extract_keywords(text, timeout_budget=q_budget)
+    def predict(self, text, channel_url=None, use_cache: bool = True):
+        from live_search import (
+            looks_like_url,
+            extract_claim_from_url,
+            is_safe_public_url,
+            retrieve_claim_evidence,
+            UnsafeUrlError,
+        )
 
+        raw_text = (text or "").strip()
+        url_info = None
+        if looks_like_url(raw_text):
+            safe, reason = is_safe_public_url(raw_text)
+            if not safe:
+                raise UnsafeUrlError(reason)
+
+        # 10-minute normalized cache lookup to protect quota & serve trending rumors instantly
+        cache_key = CLAIM_VERIFICATION_CACHE.make_key(raw_text, channel_url or "", scope="nlp_rag")
+        if use_cache:
+            cached_hit = CLAIM_VERIFICATION_CACHE.get(cache_key)
+            if cached_hit is not None:
+                return cached_hit
+
+        deadline = time.monotonic() + 7.5
+        claim_for_analysis = raw_text
+        url_headline = ""
+        if looks_like_url(raw_text):
+            url_budget = max(1.5, min(4.0, deadline - time.monotonic() - 3.5))
+            url_info = extract_claim_from_url(raw_text, timeout_budget=url_budget)
+            claim_for_analysis = url_info.get("extracted_text") or raw_text
+            url_headline = url_info.get("headline") or ""
+
+        source_verification = self.verifier.verify_source(channel_url)
         live_results = []
         live_error = None
-        search_budget = max(1.0, min(3.8, deadline - time.monotonic() - 2.0))
+        search_budget = max(1.0, min(3.8, deadline - time.monotonic() - 1.6))
         try:
-            from multi_source_verifier import live_search_by_keywords
-            live_results = live_search_by_keywords(query or text, timeout_budget=search_budget)
+            _, live_results = retrieve_claim_evidence(
+                claim_for_analysis, headline=url_headline, timeout_budget=search_budget
+            )
         except Exception as e:
             live_error = str(e)
             print(f"[ml_model] Live search failed: {e}")
@@ -548,42 +880,47 @@ Rules:
         if live_results:
             top_articles = live_results[:8]
             rag_budget = max(0.0, deadline - time.monotonic() - 0.15)
-            rag_out = self._run_gemini_rag(text, top_articles, source_verification, timeout_budget=rag_budget)
+            rag_out = self._run_gemini_rag(claim_for_analysis, top_articles, source_verification, timeout_budget=rag_budget)
 
             if rag_out is not None:
                 mode = "rag_live"
                 offline_flag = False
-                verdict = rag_out["verdict"]
-                confidence = rag_out["confidence"]
-                summary = rag_out["summary"]
-                stances = rag_out["source_stances"]
+                data = rag_out
             else:
-                # Gemini unavailable/failed, but real live evidence exists:
-                # synthesize verdict deterministically without guessing with TF-IDF.
-                synth = self._synthesize_live_evidence_no_llm(top_articles)
+                data = self._synthesize_live_evidence_no_llm(claim_for_analysis, top_articles)
                 mode = "offline_fallback" if ai_client is not None else "live_evidence_fallback"
                 offline_flag = (mode == "offline_fallback")
-                verdict = synth["verdict"]
-                confidence = synth["confidence"]
-                summary = synth["summary"]
-                stances = synth["source_stances"]
 
-            supporting_sources = self._format_supporting_sources(top_articles, stances)
-            return {
-                "verdict": verdict,
-                "prediction": verdict,
-                "confidence": int(confidence),
-                "summary": summary,
-                "fact_check_info": summary,
-                "source_stances": stances,
+            supporting_sources = self._format_supporting_sources(top_articles, data["source_stances"])
+            payload = {
+                "verdict": data["verdict"],
+                "prediction": data["verdict"],
+                "confidence": int(data["confidence"]),
+                "viral_risk": data["viral_risk"],
+                "out_of_context_date": bool(data["out_of_context_date"]),
+                "whats_true": data["whats_true"],
+                "whats_false_or_missing": data["whats_false_or_missing"],
+                "summary": data["summary"],
+                "fact_check_info": data["summary"],
+                "atomic_claims": data["atomic_claims"],
+                "source_stances": data["source_stances"],
+                "url_info": url_info,
                 "mode": mode,
                 "offline_fallback": offline_flag,
+                "cached": False,
                 "source_verification": source_verification,
                 "supporting_sources": supporting_sources,
             }
+            if use_cache:
+                CLAIM_VERIFICATION_CACHE.set(cache_key, payload)
+            return payload
 
         reason = live_error if live_error else "no matching live articles found"
-        return self._offline_tfidf_fallback(text, source_verification, reason)
+        fallback_payload = self._offline_tfidf_fallback(claim_for_analysis, source_verification, reason)
+        fallback_payload["url_info"] = url_info
+        if use_cache:
+            CLAIM_VERIFICATION_CACHE.set(cache_key, fallback_payload)
+        return fallback_payload
 
 
 # Singleton instance

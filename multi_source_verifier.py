@@ -1,8 +1,11 @@
 import os
 import re
+import time
 import json
 import html
+import hashlib
 import socket
+import threading
 import datetime
 import requests
 import feedparser
@@ -758,6 +761,9 @@ def _run_concurrent_sources(search_query: str, timeframe_24h: bool = False, time
     non-blocking ThreadPool wait budget so no single slow source can hang.
     """
     tasks = [
+        ("google_news_in_7d", lambda: fetch_google_news_rss(
+            f"{search_query} when:7d", edition="IN", limit=5
+        )),
         ("google_news_in", lambda: fetch_google_news_rss(search_query, edition="IN", limit=6)),
         ("google_news_global", lambda: fetch_google_news_rss(
             f"{search_query} when:1d" if timeframe_24h else search_query, edition="US", limit=5
@@ -801,6 +807,64 @@ def _run_concurrent_sources(search_query: str, timeframe_24h: bool = False, time
         executor.shutdown(wait=False, cancel_futures=True)
 
     return deduplicate_articles(all_articles, query=search_query)
+
+
+# ---------------------------------------------------------
+# 10-MINUTE IN-MEMORY TTL CACHE FOR TRENDING CLAIMS
+# ---------------------------------------------------------
+
+class VerificationTTLCache:
+    """Thread-safe in-memory TTL cache keyed by normalized claim SHA-256 hash."""
+
+    def __init__(self, ttl_seconds: int = 600, max_entries: int = 256):
+        self.ttl_seconds = int(ttl_seconds)
+        self.max_entries = int(max_entries)
+        self._store = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def make_key(text: str, channel_url: str = "", scope: str = "rag") -> str:
+        norm_text = re.sub(r"\s+", " ", (text or "").strip().lower())
+        norm_chan = (channel_url or "").strip().lower()
+        raw = f"{scope}|{norm_text}|{norm_chan}"
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def get(self, key: str):
+        now = time.monotonic()
+        with self._lock:
+            entry = self._store.get(key)
+            if not entry:
+                return None
+            expires_at, payload = entry
+            if now >= expires_at:
+                self._store.pop(key, None)
+                return None
+            # Return shallow clone so callers can attach request-specific fields safely
+            cloned = dict(payload)
+            cloned["cached"] = True
+            return cloned
+
+    def set(self, key: str, payload: dict):
+        now = time.monotonic()
+        with self._lock:
+            # Purge expired entries first if approaching capacity
+            if len(self._store) >= self.max_entries:
+                expired = [k for k, (exp, _) in self._store.items() if now >= exp]
+                for k in expired:
+                    self._store.pop(k, None)
+                while len(self._store) >= self.max_entries:
+                    oldest_key = next(iter(self._store))
+                    self._store.pop(oldest_key, None)
+            stored = dict(payload)
+            stored["cached"] = False
+            self._store[key] = (now + self.ttl_seconds, stored)
+
+    def clear(self):
+        with self._lock:
+            self._store.clear()
+
+
+CLAIM_VERIFICATION_CACHE = VerificationTTLCache(ttl_seconds=600, max_entries=256)
 
 
 # ---------------------------------------------------------
