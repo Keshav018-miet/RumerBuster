@@ -10,124 +10,265 @@
                         <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                     </svg>
                 </span>
-                <h2>Live Web Fact-Checker (Multi-Source RAG)</h2>
+                <h2>Live News Search</h2>
             </div>
-            <p class="rb-tool-desc">Verify headlines, viral forwards, or public URLs across Google News, Fact-Checkers, PIB, GDELT, Wikipedia, and Gemini 2.5 Flash.</p>
+            <p class="rb-tool-desc">Ask what's happening right now&mdash;get real-time key points and verified news links.</p>
         </div>
     </div>
 
-<div class="card">
-    <div class="form-group" style="margin-bottom: 0.45rem;">
-        <label for="claim_text">Enter Headline, Sentence, Paragraph, or Public URL to Verify</label>
-        <textarea id="claim_text" class="form-control" rows="4" maxlength="3000" placeholder="Paste any breaking headline, WhatsApp forward, or public https://... article URL..."></textarea>
-        <div class="rb-char-row">
-            <span>Supports plain text or public <code>http(s)://</code> URLs</span>
-            <span id="live-char-counter">0 / 3,000 characters</span>
-        </div>
-    </div>
-
-    <!-- 3 One-Click Demo Sample Buttons -->
-    <div class="rb-samples-wrap">
-        <span class="rb-samples-label">Try Sample Claim (1-Click Demo)</span>
-        <div class="rb-samples-row">
-            <button type="button" class="rb-sample-btn"
-                data-claim="RBI Monetary Policy Committee keeps repo rate unchanged amid inflation outlook in India.">
-                <span class="rb-dot rb-dot-real"></span> Verified Indian News
-            </button>
-            <button type="button" class="rb-sample-btn"
-                data-claim="URGENT WHATSAPP ALERT!! Breaking today: UNESCO declared Indian national anthem Jana Gana Mana as the best anthem in the world.">
-                <span class="rb-dot rb-dot-fake"></span> Viral Debunked Rumor
-            </button>
-            <button type="button" class="rb-sample-btn"
-                data-claim="The Sector 14 neighborhood committee discussed installing three new solar benches near the north gate during Tuesday evening meeting.">
-                <span class="rb-dot rb-dot-unverified"></span> Unverified Claim
-            </button>
-        </div>
-    </div>
-
-    <div>
-        <button id="verify-btn" class="btn">Verify Claim Live</button>
-    </div>
-
-    <!-- Friendly Inline Error Display -->
-    <div id="live-error-container" style="display: none;"></div>
-
-    <!-- Clean 3-Step Live Loading State -->
-    <div id="live-loading-stepper" class="rb-stepper-box" style="display: none;">
-        <div class="rb-stepper-title">Running Multi-Source Verification Pipeline</div>
-        <div class="rb-steps-list">
-            <div class="rb-step-item">
-                <span class="rb-step-indicator">1</span>
-                <span>Extracting key claim</span>
+    <div class="card">
+        <form id="live-search-form">
+            <label for="live_search_query" style="display: block; font-weight: 600; margin-bottom: 0.55rem; color: var(--text-primary); font-size: 0.92rem;">
+                Topic, Question, or Public News URL
+            </label>
+            <div class="rb-live-search-form">
+                <input
+                    type="text"
+                    id="live_search_query"
+                    name="query"
+                    class="rb-live-search-input"
+                    maxlength="3000"
+                    placeholder="e.g., What happened in India in the last 24 hours? or Snowfall in Manali today"
+                    autocomplete="off"
+                    required
+                >
+                <button type="submit" id="search-live-btn" class="btn">Search Live</button>
             </div>
-            <div class="rb-step-item">
-                <span class="rb-step-indicator">2</span>
-                <span>Scanning news &amp; fact-check channels</span>
+
+            <div class="rb-timeframe-row" role="group" aria-label="Timeframe filter">
+                <span class="rb-timeframe-label">Timeframe:</span>
+                <button type="button" class="rb-tf-pill is-active" data-timeframe="24h">Last 24 Hours</button>
+                <button type="button" class="rb-tf-pill" data-timeframe="7d">Past 7 Days</button>
+                <button type="button" class="rb-tf-pill" data-timeframe="any">All Recent</button>
             </div>
-            <div class="rb-step-item">
-                <span class="rb-step-indicator">3</span>
-                <span>Analyzing evidence with Gemini RAG...</span>
+
+            {% if is_demo_mode %}
+            <div class="rb-samples-wrap" style="margin-top: 1rem; margin-bottom: 0;">
+                <span class="rb-samples-label">Demo Queries</span>
+                <div class="rb-samples-row">
+                    <button type="button" class="rb-sample-btn" data-query="What happened in India in the last 24 hours?" data-tf="24h">
+                        India Last 24h Briefing
+                    </button>
+                    <button type="button" class="rb-sample-btn" data-query="Snowfall in Manali today" data-tf="24h">
+                        Manali Snowfall Updates
+                    </button>
+                    <button type="button" class="rb-sample-btn" data-query="RBI Monetary Policy updates" data-tf="7d">
+                        RBI Policy (7 Days)
+                    </button>
+                </div>
+            </div>
+            {% endif %}
+        </form>
+
+        <!-- Inline Error Display -->
+        <div id="live-error-container" style="display: none;"></div>
+
+        <!-- 3-Step Live Briefing Progress -->
+        <div id="live-loading-stepper" class="rb-stepper-box" style="display: none;">
+            <div class="rb-stepper-title">Compiling Live News Briefing</div>
+            <div class="rb-steps-list">
+                <div class="rb-step-item">
+                    <span class="rb-step-indicator">1</span>
+                    <span>Extracting topic &amp; timeframe window</span>
+                </div>
+                <div class="rb-step-item">
+                    <span class="rb-step-indicator">2</span>
+                    <span>Scanning Google News, GDELT &amp; PIB feeds</span>
+                </div>
+                <div class="rb-step-item">
+                    <span class="rb-step-indicator">3</span>
+                    <span>Generating live key-point briefing...</span>
+                </div>
             </div>
         </div>
-    </div>
 
-    <!-- Public-Ready Structured Verification Output -->
-    <div id="result-container" style="display: none; margin-top: 1.75rem;"></div>
-</div>
+        <!-- Real-Time News Briefing Output -->
+        <div id="result-container" style="display: none; margin-top: 1.75rem;"></div>
+    </div>
 </div>
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    window.RumorBusterVerify.bindSampleClaimButtons({
-        textId: 'claim_text',
-        counterId: 'live-char-counter'
+    const form = document.getElementById('live-search-form');
+    const queryInput = document.getElementById('live_search_query');
+    const searchBtn = document.getElementById('search-live-btn');
+    const resultContainer = document.getElementById('result-container');
+    const tfButtons = document.querySelectorAll('.rb-tf-pill');
+    const stepper = window.RumorBusterVerify.createLoadingStepper('live-loading-stepper');
+    const { escapeHtml, safeHttpUrl, showInlineError, clearInlineError, verifyFetchJson } = window.RumorBusterVerify;
+
+    let activeTimeframe = '24h';
+
+    function setActiveTimeframe(tf) {
+        activeTimeframe = tf || '24h';
+        tfButtons.forEach(btn => {
+            btn.classList.toggle('is-active', btn.getAttribute('data-timeframe') === activeTimeframe);
+        });
+    }
+
+    tfButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const tf = btn.getAttribute('data-timeframe') || '24h';
+            setActiveTimeframe(tf);
+            if (queryInput.value.trim() && resultContainer.style.display === 'block') {
+                runLiveSearch();
+            }
+        });
     });
 
-    const verifyBtn = document.getElementById('verify-btn');
-    const resultContainer = document.getElementById('result-container');
-    const stepper = window.RumorBusterVerify.createLoadingStepper('live-loading-stepper');
+    document.querySelectorAll('.rb-sample-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const q = btn.getAttribute('data-query') || '';
+            const tf = btn.getAttribute('data-tf') || '24h';
+            queryInput.value = q;
+            setActiveTimeframe(tf);
+            queryInput.focus();
+        });
+    });
 
-    verifyBtn.addEventListener('click', async () => {
-        window.RumorBusterVerify.clearInlineError('live-error-container');
+    function renderBriefingResult(data) {
+        const sources = Array.isArray(data.sources) ? data.sources : [];
+        const bulletins = Array.isArray(data.bulletins) ? data.bulletins : [];
+        const tfMap = {
+            '24h': 'Last 24 Hours',
+            '7d': 'Past 7 Days',
+            'any': 'All Recent'
+        };
+        const tfLabel = tfMap[data.timeframe] || 'Recent';
 
-        const claim = document.getElementById('claim_text').value.trim();
-        if (!claim) {
-            window.RumorBusterVerify.showInlineError('live-error-container', 'Please enter a claim or public article URL to verify.');
+        let bulletinsHtml = '';
+        if (bulletins.length > 0) {
+            bulletinsHtml = bulletins.map((item, idx) => {
+                const storyUrl = safeHttpUrl(item.url);
+                return `
+                    <article class="rb-bulletin-card">
+                        <span class="rb-bulletin-num">${idx + 1}</span>
+                        <div class="rb-bulletin-body">
+                            <h4 class="rb-bulletin-headline">${escapeHtml(item.headline)}</h4>
+                            <p class="rb-bulletin-summary">${escapeHtml(item.summary)}</p>
+                            <div class="rb-bulletin-footer">
+                                <div class="rb-bulletin-source-meta">
+                                    <span class="rb-publisher-pill">${escapeHtml(item.publisher || 'News Outlet')}</span>
+                                    <span class="rb-bulletin-time">${escapeHtml(item.published_at || '')}</span>
+                                </div>
+                                <a href="${storyUrl}" target="_blank" rel="noopener noreferrer" class="rb-read-story-link">
+                                    Read Full Story &rarr;
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        } else {
+            bulletinsHtml = `
+                <div class="rb-bulletin-card" style="justify-content: center; color: var(--text-muted);">
+                    No matching dispatches were found in this timeframe. Try expanding to Past 7 Days or All Recent.
+                </div>
+            `;
+        }
+
+        let sourcesGridHtml = '';
+        if (sources.length > 0) {
+            sourcesGridHtml = `
+                <section aria-label="Extracted Source Links">
+                    <div class="rb-briefing-section-title">
+                        <span>Extracted Source Links</span>
+                        <span class="rb-briefing-meta-pill">${sources.length} sources</span>
+                    </div>
+                    <div class="rb-briefing-sources-grid">
+                        ${sources.map(src => `
+                            <a href="${safeHttpUrl(src.url)}" target="_blank" rel="noopener noreferrer" class="rb-briefing-source-item">
+                                <span class="rb-briefing-source-title">${escapeHtml(src.title)}</span>
+                                <span class="rb-briefing-source-foot">
+                                    <span>${escapeHtml(src.publisher || 'News Outlet')}</span>
+                                    <span style="font-family: 'JetBrains Mono', monospace;">${escapeHtml(src.published_at || '')}</span>
+                                </span>
+                            </a>
+                        `).join('')}
+                    </div>
+                </section>
+            `;
+        }
+
+        resultContainer.innerHTML = `
+            <section class="rb-briefing-hero-card" aria-label="Live Briefing Summary">
+                <div class="rb-briefing-top-bar">
+                    <span class="rb-briefing-kicker">
+                        <span class="rb-briefing-live-dot" aria-hidden="true"></span>
+                        <span>Live Briefing</span>
+                    </span>
+                    <div style="display: inline-flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                        <span class="rb-briefing-meta-pill">${escapeHtml(tfLabel)}</span>
+                        <span class="rb-briefing-meta-pill">Updated just now &middot; ${sources.length} live sources</span>
+                    </div>
+                </div>
+                <h3 class="rb-briefing-query">${escapeHtml(data.query || queryInput.value.trim())}</h3>
+                <p class="rb-briefing-overview">${escapeHtml(data.overview || '')}</p>
+            </section>
+
+            <section aria-label="Key Updates">
+                <div class="rb-briefing-section-title">
+                    <span>Key Updates</span>
+                    <span class="rb-briefing-meta-pill">${bulletins.length} bulletins</span>
+                </div>
+                <div class="rb-bulletins-list">
+                    ${bulletinsHtml}
+                </div>
+            </section>
+
+            ${sourcesGridHtml}
+        `;
+        resultContainer.style.display = 'block';
+    }
+
+    async function runLiveSearch() {
+        clearInlineError('live-error-container');
+        const q = queryInput.value.trim();
+        if (!q) {
+            showInlineError('live-error-container', 'Please enter a topic, question, or public news URL.');
             return;
         }
-        if (claim.length > 3000) {
-            window.RumorBusterVerify.showInlineError('live-error-container', 'Input exceeds the 3,000-character limit. Please shorten your claim before submitting.');
+        if (q.length > 3000) {
+            showInlineError('live-error-container', 'Input exceeds the 3,000-character limit.');
             return;
         }
 
-        verifyBtn.disabled = true;
+        searchBtn.disabled = true;
         resultContainer.style.display = 'none';
         resultContainer.innerHTML = '';
         stepper.start();
 
         try {
-            const outcome = await window.RumorBusterVerify.verifyFetchJson("{{ url_for('verify_live') }}", {
+            const outcome = await verifyFetchJson("{{ url_for('live_fact_check_ui') }}", {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ claim: claim })
+                body: JSON.stringify({
+                    query: q,
+                    timeframe: activeTimeframe
+                })
             });
 
             stepper.finish();
 
             if (!outcome.ok) {
-                window.RumorBusterVerify.showInlineError('live-error-container', outcome.error);
+                showInlineError('live-error-container', outcome.error);
             } else {
-                window.RumorBusterVerify.renderVerificationResult('result-container', outcome.data);
+                renderBriefingResult(outcome.data);
             }
-        } catch (error) {
+        } catch (err) {
             stepper.finish();
-            console.error(error);
-            window.RumorBusterVerify.showInlineError('live-error-container', 'An error occurred during live verification. Please retry.');
+            console.error(err);
+            showInlineError('live-error-container', 'A network error occurred while fetching live news. Please retry.');
         } finally {
-            verifyBtn.disabled = false;
+            searchBtn.disabled = false;
         }
+    }
+
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        runLiveSearch();
     });
 });
 </script>
