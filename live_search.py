@@ -202,116 +202,100 @@ def _build_offline_reasoning(claim, query, articles):
     )
 
 
+def _active_channel_count() -> int:
+    count = 9  # Google News IN, Google News Global, FactCheck RSS, GDELT, PIB, Wikipedia, Inshorts x2, OpenNews
+    if os.getenv("NEWSAPI_KEY") and os.getenv("NEWSAPI_KEY") != "your_newsapi_key_here":
+        count += 1
+    if os.getenv("GOOGLE_FACT_CHECK_API_KEY") and os.getenv("GOOGLE_FACT_CHECK_API_KEY") != "your_fact_check_api_key_here":
+        count += 1
+    return count
+
+
 def fact_check_claim(claim):
     """
-    Main RAG pipeline:
+    Unified Live Web RAG Fact-Checking Pipeline:
     1. Extracts 5-8 crisp keywords/entities via extract_search_query().
     2. Queries all free verification channels concurrently (4s strict timeout/source).
-    3. Synthesizes verdict via Gemini 2.5 Flash if enabled, or returns normalized
-       real clickable sources with intelligent tier-based confidence.
+    3. Synthesizes verdict, confidence, summary, and per-source stances via Gemini 2.5 Flash
+       or deterministic multi-source consensus (falling back cleanly to offline TF-IDF if needed).
     """
+    from ml_model import FakeNewsModel
+
     query = extract_search_query(claim)
     if not query:
         query = (claim or "").strip()[:100]
 
+    articles = []
+    live_error = None
     try:
         articles = live_search_by_keywords(query)
     except Exception as e:
+        live_error = str(e)
         print(f"Error fetching live articles: {e}")
-        articles = []
 
-    urls = [a.get("url") for a in articles if a.get("url")]
+    helper = FakeNewsModel()
+    channels_checked = _active_channel_count()
 
-    # Graceful fallback when GEMINI_API_KEY is absent/disabled
-    if not ai_client:
-        if articles:
-            status, conf, reasoning = _build_offline_reasoning(claim, query, articles)
-            return {
-                "verification_status": status,
-                "confidence_score": conf,
-                "supporting_sources": urls,
-                "reasoning": reasoning,
-                "raw_articles": articles,
-                "extracted_query": query,
-                "ai_disabled": True,
-            }
-        return {
-            "verification_status": "Unverified",
-            "confidence_score": 0,
-            "supporting_sources": [],
-            "reasoning": (
-                f"No relevant matches found across Google News (IN/Global), Fact-Checkers, "
-                f"GDELT, PIB, or Wikipedia for keywords '{query}'."
-            ),
-            "raw_articles": [],
-            "extracted_query": query,
-            "ai_disabled": True,
-        }
-
-    # LLM RAG Fact-Checking when Gemini is active
-    context_texts = []
-    for a in articles[:10]:
-        context_texts.append(
-            f"Source [{a.get('source_tier', 'General Web')}] ({a.get('publisher', 'Source')} | "
-            f"{a.get('published_date', '')} | {a.get('url', '')}):\n"
-            f"{a.get('title', '')}\n{a.get('snippet', '')}"
+    if articles:
+        top_articles = articles[:8]
+        rag_out = helper._run_gemini_rag(
+            claim,
+            top_articles,
+            {"channel_name": "Live Multi-Source Search", "status": "Web Retrieval Active", "trust_score": 50},
         )
+        if rag_out is not None:
+            mode = "rag_live"
+            offline_fallback = False
+            verdict = rag_out["verdict"]
+            confidence = rag_out["confidence"]
+            summary = rag_out["summary"]
+            stances = rag_out["source_stances"]
+            ai_disabled = False
+        else:
+            synth = helper._synthesize_live_evidence_no_llm(top_articles)
+            mode = "offline_fallback" if ai_client is not None else "live_evidence_fallback"
+            offline_fallback = (mode == "offline_fallback")
+            verdict = synth["verdict"]
+            confidence = synth["confidence"]
+            summary = synth["summary"]
+            stances = synth["source_stances"]
+            ai_disabled = (ai_client is None)
 
-    combined_context = "\n\n".join(context_texts)
+        formatted_articles = helper._format_supporting_sources(top_articles, stances)
+        urls = [a["url"] for a in formatted_articles if a.get("url")]
 
-    if not combined_context:
         return {
-            "verification_status": "Unverified",
-            "confidence_score": 0,
-            "supporting_sources": [],
-            "reasoning": f"Could not retrieve live context to verify keywords '{query}'.",
-            "raw_articles": [],
-            "extracted_query": query,
-        }
-
-    prompt = f"""
-    You are an expert fact-checker. You will be provided with a claim and live multi-source evidence
-    retrieved from Google News, official press releases (PIB), fact-checkers, GDELT, and Wikipedia.
-
-    Claim to verify: "{claim}"
-
-    Live Context:
-    {combined_context}
-
-    Compare the claim against the live context. Determine if it is True, Fake, or Unverified.
-    Provide a confidence score (0-100) and clear reasoning citing the retrieved publishers based ONLY on the provided context.
-    """
-
-    try:
-        response = ai_client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema={
-                    "type": "OBJECT",
-                    "properties": {
-                        "verification_status": {"type": "STRING", "enum": ["True", "Fake", "Unverified"]},
-                        "confidence_score": {"type": "INTEGER"},
-                        "reasoning": {"type": "STRING"},
-                    },
-                    "required": ["verification_status", "confidence_score", "reasoning"],
-                },
-            ),
-        )
-        result = json.loads(response.text)
-        result["supporting_sources"] = urls
-        result["raw_articles"] = articles
-        result["extracted_query"] = query
-        return result
-    except Exception as e:
-        print(f"LLM Error: {e}")
-        status, conf, fallback_reason = _build_offline_reasoning(claim, query, articles)
-        return {
-            "verification_status": status if articles else "Error",
-            "confidence_score": conf if articles else 0,
+            "verdict": verdict,
+            "verification_status": verdict,
+            "confidence": int(confidence),
+            "confidence_score": int(confidence),
+            "summary": summary,
+            "reasoning": summary,
+            "source_stances": stances,
             "supporting_sources": urls,
-            "reasoning": f"{fallback_reason} (LLM fallback note: {str(e)})",
-            "raw_articles": articles,
+            "raw_articles": formatted_articles,
             "extracted_query": query,
+            "mode": mode,
+            "offline_fallback": offline_fallback,
+            "ai_disabled": ai_disabled,
+            "channels_checked": channels_checked,
         }
+
+    reason = live_error if live_error else "no matching live articles found"
+    off = helper._offline_tfidf_fallback(claim, helper.verifier.verify_source(None), reason)
+    return {
+        "verdict": off["verdict"],
+        "verification_status": off["verdict"],
+        "confidence": off["confidence"],
+        "confidence_score": off["confidence"],
+        "summary": off["summary"],
+        "reasoning": off["summary"],
+        "source_stances": [],
+        "supporting_sources": [],
+        "raw_articles": [],
+        "extracted_query": query,
+        "mode": "offline_fallback",
+        "offline_fallback": True,
+        "ai_disabled": (ai_client is None),
+        "channels_checked": channels_checked,
+    }

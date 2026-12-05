@@ -1271,3 +1271,421 @@ input, textarea, select {
     color: #FCA5A5;
 }
 
+/* ==========================================================================
+   Demo-Ready RAG Verification UI (Sample Claims, 3-Step Loader, Evidence Cards)
+   ========================================================================== */
+.rb-samples-wrap {
+    margin-top: 0.75rem;
+    margin-bottom: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.rb-samples-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+}
+
+.rb-samples-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.rb-sample-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-color);
+    color: var(--text-primary);
+    transition: all 0.2s ease;
+}
+
+.rb-sample-btn:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+}
+
+.rb-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+.rb-dot-real { background-color: #10b981; }
+.rb-dot-fake { background-color: #ef4444; }
+.rb-dot-unverified { background-color: #f59e0b; }
+
+/* 3-Step Live Loading Stepper */
+.rb-stepper-box {
+    margin-top: 1.5rem;
+    padding: 1.35rem 1.5rem;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-color);
+}
+
+.rb-stepper-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--accent);
+    margin-bottom: 0.9rem;
+}
+
+.rb-steps-list {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.85rem;
+}
+
+.rb-step-item {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background-color: var(--card-bg);
+    color: var(--text-muted);
+    font-size: 0.86rem;
+    font-weight: 500;
+    opacity: 0.6;
+    transition: all 0.25s ease;
+}
+
+.rb-step-item.is-active {
+    opacity: 1;
+    color: var(--text-primary);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.14);
+    font-weight: 600;
+}
+
+.rb-step-item.is-done {
+    opacity: 1;
+    color: #059669;
+    border-color: rgba(16, 185, 129, 0.4);
+    background-color: rgba(16, 185, 129, 0.06);
+    font-weight: 600;
+}
+
+[data-theme="dark"] .rb-step-item.is-done {
+    color: #34D399;
+}
+
+.rb-step-indicator {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    flex-shrink: 0;
+    border: 2px solid var(--border-color);
+}
+
+.rb-step-item.is-active .rb-step-indicator {
+    border-color: var(--accent);
+    border-top-color: transparent;
+    animation: rb-spin 0.8s linear infinite;
+}
+
+.rb-step-item.is-done .rb-step-indicator {
+    background-color: #10b981;
+    border-color: #10b981;
+    color: #ffffff;
+    animation: none;
+}
+
+@keyframes rb-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Offline Fallback Info Banner */
+.rb-offline-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    padding: 0.85rem 1.1rem;
+    border-radius: 10px;
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    background-color: rgba(245, 158, 11, 0.1);
+    color: #b45309;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin-bottom: 1.15rem;
+}
+
+[data-theme="dark"] .rb-offline-banner {
+    color: #FCD34D;
+    background-color: rgba(245, 158, 11, 0.14);
+}
+
+/* Color-Coded Verdict Banner + Progress Bar */
+.rb-verdict-banner {
+    border-radius: 12px;
+    padding: 1.4rem 1.5rem;
+    border: 1px solid var(--border-color);
+    margin-bottom: 1rem;
+}
+
+.rb-verdict-banner.is-real {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.10), rgba(16, 185, 129, 0.03));
+    border-color: rgba(16, 185, 129, 0.45);
+}
+
+.rb-verdict-banner.is-fake {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.10), rgba(239, 68, 68, 0.03));
+    border-color: rgba(239, 68, 68, 0.45);
+}
+
+.rb-verdict-banner.is-unverified {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.11), rgba(245, 158, 11, 0.03));
+    border-color: rgba(245, 158, 11, 0.45);
+}
+
+.rb-verdict-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 0.85rem;
+}
+
+.rb-verdict-label-wrap {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.rb-verdict-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 1rem;
+    border-radius: 999px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #ffffff;
+}
+
+.is-real .rb-verdict-pill { background-color: #10b981; }
+.is-fake .rb-verdict-pill { background-color: #ef4444; }
+.is-unverified .rb-verdict-pill { background-color: #f59e0b; }
+
+.rb-mode-pill {
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+}
+
+.rb-conf-metric {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.rb-confidence-track {
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background-color: rgba(148, 163, 184, 0.22);
+    overflow: hidden;
+    margin-bottom: 1rem;
+}
+
+.rb-confidence-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.is-real .rb-confidence-fill { background: linear-gradient(90deg, #10b981, #34d399); }
+.is-fake .rb-confidence-fill { background: linear-gradient(90deg, #ef4444, #f87171); }
+.is-unverified .rb-confidence-fill { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+
+.rb-verdict-summary {
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: var(--text-primary);
+    margin: 0;
+}
+
+/* Consensus Summary Bar */
+.rb-consensus-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.7rem 1rem;
+    border-radius: 8px;
+    background-color: var(--bg-color);
+    border: 1px solid var(--border-color);
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 1.25rem;
+}
+
+/* Evidence Cards Grid */
+.rb-evidence-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.85rem;
+}
+
+.rb-evidence-header h4 {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--text-primary);
+}
+
+.rb-evidence-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 1rem;
+}
+
+.rb-evidence-card {
+    background-color: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.rb-evidence-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+}
+
+.rb-card-badges {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.rb-publisher-name {
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: var(--text-primary);
+}
+
+.rb-badges-right {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.rb-tier-pill, .rb-stance-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.rb-tier-official { background: rgba(139, 92, 246, 0.14); color: #7c3aed; }
+.rb-tier-trusted { background: rgba(14, 165, 233, 0.14); color: #0284c7; }
+.rb-tier-general { background: rgba(100, 116, 139, 0.15); color: var(--text-secondary); }
+
+[data-theme="dark"] .rb-tier-official { color: #c4b5fd; }
+[data-theme="dark"] .rb-tier-trusted { color: #38bdf8; }
+
+.rb-stance-supports { background: rgba(16, 185, 129, 0.16); color: #059669; }
+.rb-stance-refutes { background: rgba(239, 68, 68, 0.16); color: #dc2626; }
+.rb-stance-mentions { background: rgba(148, 163, 184, 0.18); color: var(--text-secondary); }
+
+[data-theme="dark"] .rb-stance-supports { color: #34d399; }
+[data-theme="dark"] .rb-stance-refutes { color: #f87171; }
+
+.rb-evidence-title {
+    margin: 0;
+    font-size: 0.96rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text-primary);
+}
+
+.rb-evidence-snippet {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    flex-grow: 1;
+}
+
+.rb-evidence-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--border-color);
+    margin-top: auto;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+.rb-read-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.rb-read-link:hover {
+    text-decoration: underline;
+}
+
+.rb-result-actions {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+    .rb-steps-list {
+        grid-template-columns: 1fr;
+    }
+    .rb-evidence-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+

@@ -284,20 +284,33 @@ def dashboard():
 @login_required
 def news_analysis():
     if request.method == 'POST':
-        text = request.form.get('news_text', '')
-        headline = request.form.get('headline', '')
-        channel_url = request.form.get('channel_url', '')
-        
+        is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.is_json
+        if request.is_json:
+            payload = request.get_json(silent=True) or {}
+            text = (payload.get('news_text') or payload.get('claim') or '').strip()
+            headline = (payload.get('headline') or '').strip()
+            channel_url = (payload.get('channel_url') or '').strip()
+        else:
+            text = request.form.get('news_text', '').strip()
+            headline = request.form.get('headline', '').strip()
+            channel_url = request.form.get('channel_url', '').strip()
+
         if not text:
+            if is_ajax:
+                return {"error": "Please enter news text or a claim to verify."}, 400
             flash('Please enter news text to analyze.', 'error')
             return redirect(request.url)
-        
-        # Analyze
+
+        # Analyze via RAG + ML Pipeline
         full_text = f"{headline}. {text}" if headline else text
         result = get_nlp_model().predict(full_text, channel_url=channel_url)
-        
+
+        from live_search import _active_channel_count
+        channels_checked = _active_channel_count()
+
         record_id = str(uuid.uuid4())
-        
+        supporting = result.get("supporting_sources") or []
+
         metadata = {
             "text_length": len(text),
             "channel_url": channel_url,
@@ -305,32 +318,46 @@ def news_analysis():
             "mode": result.get("mode", "offline_fallback"),
             "offline_fallback": bool(result.get("offline_fallback", False)),
             "source_stances": result.get("source_stances", []),
-            "summary": result.get("summary") or result.get("fact_check_info", "")
+            "summary": result.get("summary") or result.get("fact_check_info", ""),
+            "channels_checked": channels_checked,
         }
-        
+        if supporting:
+            metadata["supporting_sources"] = supporting
+
         record_data = {
             'record_id': record_id,
             'analysis_type': 'News Analysis',
-            'input_name': headline if headline else "News Snippet",
+            'input_name': headline if headline else (text[:55] + "..." if len(text) > 55 else text),
             'file_type': 'text',
             'file_size': len(full_text),
             'sha256_hash': None,
             'perceptual_hash': None,
-            'result': result['prediction'],
+            'result': result.get('verdict') or result['prediction'],
             'confidence': result['confidence'],
             'metadata_json': json.dumps(metadata),
-            'fact_check_info': result['fact_check_info']
+            'fact_check_info': result.get('summary') or result['fact_check_info']
         }
-        
-        # If live search found sources, save them
-        if "supporting_sources" in result and result["supporting_sources"]:
-            # Optionally add to metadata for display
-            metadata["supporting_sources"] = result["supporting_sources"]
-            record_data['metadata_json'] = json.dumps(metadata)
-            
+
         save_record(record_data)
+
+        if is_ajax:
+            return {
+                "record_id": record_id,
+                "report_url": url_for('report', record_id=record_id),
+                "verdict": result.get("verdict") or result.get("prediction"),
+                "confidence": result.get("confidence", 0),
+                "summary": result.get("summary") or result.get("fact_check_info", ""),
+                "source_stances": result.get("source_stances", []),
+                "raw_articles": supporting,
+                "supporting_sources": supporting,
+                "source_verification": result.get("source_verification"),
+                "mode": result.get("mode", "offline_fallback"),
+                "offline_fallback": bool(result.get("offline_fallback", False)),
+                "channels_checked": channels_checked,
+            }
+
         return redirect(url_for('report', record_id=record_id))
-        
+
     return render_template('news.html')
 
 @app.route('/image', methods=['GET', 'POST'])
@@ -538,11 +565,16 @@ def verify_live():
     record_id = str(uuid.uuid4())
     
     # Prepare metadata for logging
+    raw_articles = result.get("raw_articles", [])
     metadata = {
-        "supporting_sources": result.get("supporting_sources", []),
-        "reasoning": result.get("reasoning", "")
+        "supporting_sources": raw_articles if raw_articles else result.get("supporting_sources", []),
+        "reasoning": result.get("summary") or result.get("reasoning", ""),
+        "mode": result.get("mode", "offline_fallback"),
+        "offline_fallback": bool(result.get("offline_fallback", False)),
+        "source_stances": result.get("source_stances", []),
+        "channels_checked": result.get("channels_checked", 9),
     }
-    
+
     # Construct DB record
     record_data = {
         'record_id': record_id,
@@ -552,24 +584,33 @@ def verify_live():
         'file_size': len(claim),
         'sha256_hash': None,
         'perceptual_hash': None,
-        'result': result.get('verification_status', 'Error'),
-        'confidence': result.get('confidence_score', 0),
+        'result': result.get('verdict') or result.get('verification_status', 'Unverified / Insufficient Evidence'),
+        'confidence': result.get('confidence', result.get('confidence_score', 0)),
         'metadata_json': json.dumps(metadata),
-        'fact_check_info': result.get('reasoning', '')
+        'fact_check_info': result.get('summary') or result.get('reasoning', '')
     }
-    
+
     # Save to forensic_records
     save_record(record_data)
-    
-    # Return JSON to frontend
+
+    # Return unified JSON payload to frontend
     return {
+        "verdict": result.get("verdict") or result.get("verification_status"),
         "verification_status": result.get("verification_status"),
-        "confidence_score": result.get("confidence_score"),
-        "supporting_sources": result.get("supporting_sources", []),
+        "confidence": result.get("confidence", result.get("confidence_score", 0)),
+        "confidence_score": result.get("confidence_score", 0),
+        "summary": result.get("summary") or result.get("reasoning", ""),
         "reasoning": result.get("reasoning", ""),
+        "source_stances": result.get("source_stances", []),
+        "supporting_sources": result.get("supporting_sources", []),
+        "raw_articles": raw_articles,
+        "extracted_query": result.get("extracted_query", ""),
+        "mode": result.get("mode", "offline_fallback"),
+        "offline_fallback": bool(result.get("offline_fallback", False)),
+        "channels_checked": result.get("channels_checked", 9),
         "record_id": record_id,
-        "raw_articles": result.get("raw_articles", []),
-        "ai_disabled": result.get("ai_disabled", False)
+        "report_url": url_for('report', record_id=record_id),
+        "ai_disabled": result.get("ai_disabled", False),
     }
 
 @app.route('/origin_trace', methods=['GET'])
