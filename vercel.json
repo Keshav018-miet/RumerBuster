@@ -8,7 +8,8 @@
         "includeFiles": [
           "templates/**",
           "static/**"
-        ]
+        ],
+        "maxDuration": 30
       }
     },
     {

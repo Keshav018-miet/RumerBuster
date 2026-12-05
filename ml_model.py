@@ -870,7 +870,7 @@ Rules:
         extracted_query = ""
         live_results = []
         live_error = None
-        search_budget = max(1.0, min(3.8, deadline - time.monotonic() - 1.6))
+        search_budget = max(1.0, min(3.0, deadline - time.monotonic() - 1.6))
         try:
             extracted_query, live_results = retrieve_claim_evidence(
                 claim_for_analysis, headline=url_headline, timeout_budget=search_budget

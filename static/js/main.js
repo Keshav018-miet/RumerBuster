@@ -399,13 +399,13 @@ window.RumorBusterVerify = (function() {
 
     async function verifyFetchJson(url, options) {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 15000);
+        const timeoutId = setTimeout(() => controller.abort(), 20000);
         try {
             const resp = await fetch(url, { ...options, signal: controller.signal });
             const ctype = (resp.headers.get('content-type') || '').toLowerCase();
             let payload = null;
             if (ctype.includes('application/json')) {
-                payload = await resp.json();
+                payload = await resp.json().catch(() => null);
             } else {
                 const rawTxt = await resp.text();
                 try {
@@ -415,21 +415,29 @@ window.RumorBusterVerify = (function() {
                         ok: false,
                         status: resp.status,
                         error: resp.status === 429
-                            ? 'Rate limit reached. Please wait a few minutes before verifying again.'
-                            : 'Verification service returned an unexpected response or gateway timeout. Please retry shortly.'
+                            ? 'Rate limit reached. Please wait a few minutes before searching again.'
+                            : (resp.status === 504 || resp.status === 502)
+                                ? 'Live feed servers took too long to respond. Please retry or switch to Past 7 Days.'
+                                : 'Live news service returned a temporary error. Please try again.'
                     };
                 }
             }
-            if (!resp.ok || (payload && payload.error)) {
+            if (!resp.ok || !payload || payload.error) {
                 return {
                     ok: false,
                     status: resp.status,
-                    error: (payload && payload.error) || 'Verification could not be completed. Please try again.'
+                    error: (payload && payload.error) || 'Live request could not be completed. Please try again.'
                 };
             }
             return { ok: true, status: resp.status, data: payload };
         } catch (err) {
             if (err && err.name === 'AbortError') {
+                return {
+                    ok: false,
+                    status: 408,
+                    error: 'Slow network detected — request timed out. Please check your connection and retry.'
+                };
+            }
                 return {
                     ok: false,
                     status: 408,

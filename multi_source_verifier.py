@@ -49,8 +49,8 @@ GOOGLE_FACT_CHECK_API_KEY = os.getenv("GOOGLE_FACT_CHECK_API_KEY")
 # Strict per-source and overall pipeline timeouts to stay safely inside
 # Vercel serverless limits (combined external HTTP calls <= 7.5s < 8.0s).
 TOTAL_PIPELINE_BUDGET_SECONDS = 7.5
-SOURCE_TIMEOUT_SECONDS = (2.0, 3.2)
-PARALLEL_WAIT_BUDGET_SECONDS = 3.8
+SOURCE_TIMEOUT_SECONDS = (1.5, 2.5)
+PARALLEL_WAIT_BUDGET_SECONDS = 3.0
 
 DEFAULT_HEADERS = {
     "User-Agent": (
@@ -192,51 +192,17 @@ def fast_extract_keywords(text: str, max_keywords: int = 7) -> str:
     return " ".join(selected)
 
 
-def extract_search_query(text: str, use_gemini: bool = True, timeout_budget: float = 1.4) -> str:
+def extract_search_query(text: str, use_gemini: bool = False, timeout_budget: float = 0.1) -> str:
     """
-    Cleans user input and extracts the 5-8 most important keywords/entities
-    using Gemini when configured (with a strict short timeout), falling back
-    instantly to keyword/stopword extraction.
+    Zero-latency local keyword extractor (<5ms):
+    Cleans user input and extracts the 5-8 most important keywords/entities using
+    fast stopword/phrase filtering without making an extra Gemini API round-trip.
     """
     cleaned = _clean_text(text)
     if not cleaned:
         return ""
-
-    # Short inputs (<= 10 words) resolve instantly locally to reserve budget for search & RAG
-    word_count = len(cleaned.split())
-    if word_count <= 10 or timeout_budget < 0.8:
-        kw = fast_extract_keywords(cleaned, max_keywords=7)
-        return kw or cleaned
-
-    if use_gemini and ai_client is not None:
-        def _gemini_keywords():
-            prompt = (
-                "Extract ONLY the 5 to 8 most important search keywords or named entities "
-                "from the following news headline/claim for searching a news index. "
-                "Output a single plain space-separated line with no punctuation, quotes, or explanation:\n\n"
-                f"{cleaned[:800]}"
-            )
-            resp = ai_client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=prompt,
-            )
-            return (resp.text or "").strip()
-
-        ex = ThreadPoolExecutor(max_workers=1)
-        try:
-            fut = ex.submit(_gemini_keywords)
-            done, _ = wait([fut], timeout=min(1.4, float(timeout_budget)))
-            if fut in done:
-                raw_kw = fut.result()
-                kw_tokens = re.findall(r"[A-Za-z0-9][A-Za-z0-9'\-]*", raw_kw)
-                if 2 <= len(kw_tokens) <= 10:
-                    return " ".join(kw_tokens[:8])
-        except Exception as e:
-            print(f"[extract_search_query] Gemini fallback triggered: {e}")
-        finally:
-            ex.shutdown(wait=False, cancel_futures=True)
-
-    return fast_extract_keywords(cleaned, max_keywords=7)
+    kw = fast_extract_keywords(cleaned, max_keywords=7)
+    return kw or cleaned
 
 
 def classify_source_tier(publisher: str, url: str, default_tier: str = "General Web") -> str:

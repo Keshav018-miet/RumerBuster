@@ -334,53 +334,15 @@ def extract_claim_from_url(url: str, timeout_budget: float = 4.0) -> dict:
         }
 
 
-def extract_search_query(claim_text: str, timeout_budget: float = 1.4) -> str:
+def extract_search_query(claim_text: str, timeout_budget: float = 0.1) -> str:
     """
-    Smart query-extraction helper:
-    1. Cleans input and extracts 5-8 core keywords/entities using Gemini if active.
-    2. Enriches or falls back via spaCy NER + fast stopword/keyword extraction
-       so long raw sentences or paragraphs are never searched verbatim.
+    Zero-latency local keyword extractor (<5ms):
+    Cleans input and extracts 5-8 core keywords/entities locally via stopword and
+    phrase cleaning without triggering an external Gemini API call.
     """
     if not claim_text or not str(claim_text).strip():
         return ""
-
-    query = _verifier_extract_search_query(
-        str(claim_text),
-        use_gemini=bool(ai_client),
-        timeout_budget=timeout_budget,
-    )
-
-    if not ai_client and nlp is not None:
-        try:
-            doc = nlp(str(claim_text))
-            selected_tokens = []
-            seen_words = set()
-
-            def _add_phrase(phrase: str):
-                for tok in re.findall(r"[A-Za-z0-9][A-Za-z0-9'\-]*", phrase):
-                    low = tok.lower().strip("'-")
-                    if not low or (len(low) <= 1 and not low.isdigit()):
-                        continue
-                    if low in {"viral", "breaking", "urgent", "whatsapp", "forward", "forwards", "claims", "claim", "allegedly"}:
-                        continue
-                    if low not in seen_words:
-                        seen_words.add(low)
-                        selected_tokens.append(tok.strip("'-"))
-
-            for ent in doc.ents:
-                if ent.label_ in ("PERSON", "ORG", "GPE", "EVENT", "LOC", "PRODUCT", "NORP"):
-                    _add_phrase(ent.text)
-
-            for kw in fast_extract_keywords(str(claim_text), max_keywords=8).split():
-                _add_phrase(kw)
-
-            blended = " ".join(selected_tokens[:8]).strip()
-            if blended:
-                return blended
-        except Exception:
-            pass
-
-    return query or fast_extract_keywords(str(claim_text), max_keywords=7)
+    return fast_extract_keywords(str(claim_text), max_keywords=7) or str(claim_text).strip()[:100]
 
 
 def extract_entities(claim_text):
@@ -582,7 +544,7 @@ def fact_check_claim(claim: str, use_cache: bool = True):
     query = ""
     articles = []
     live_error = None
-    search_budget = max(1.0, min(3.8, deadline - time.monotonic() - 1.6))
+    search_budget = max(1.0, min(3.0, deadline - time.monotonic() - 1.5))
     try:
         query, articles = retrieve_claim_evidence(
             claim_for_analysis, headline=url_headline, timeout_budget=search_budget
@@ -690,13 +652,13 @@ def fact_check_claim(claim: str, use_cache: bool = True):
 # Live Search Tab: Real-Time News Briefing Engine (Freshness-First + Gemini)
 # ==========================================================================
 
-_BRIEFING_SOURCE_TIMEOUT_SECONDS = 4.0
+_BRIEFING_SOURCE_TIMEOUT = (1.5, 2.5)
 
 _BRIEFING_FILLER_RE = re.compile(
     r"\b(?:what\s+(?:happened|is\s+happening|are\s+the)|tell\s+me\s+about|give\s+me|"
-    r"in\s+the\s+last\s+24\s*hours?|last\s+24\s*hours?|past\s+24\s*hours?|24\s*hours?|24h|24\s*hrs|"
-    r"in\s+the\s+last\s+7\s*days?|last\s+7\s*days?|past\s+week|this\s+week|right\s+now|"
-    r"today|latest|current|breaking|top\s+news|updates?\s+on|news\s+about)\b",
+    r"(?:in\s+(?:the\s+)?)?last\s+24\s*hours?|(?:in\s+(?:the\s+)?)?past\s+24\s*hours?|24\s*hours?|24h|24\s*hrs|"
+    r"(?:in\s+(?:the\s+)?)?last\s+7\s*days?|past\s+week|this\s+week|right\s+now|"
+    r"(?:in\s+(?:the\s+)?)?field\s+of|today|latest|current|breaking|top\s+news|updates?\s+on|news\s+about)\b",
     re.I,
 )
 
@@ -761,7 +723,7 @@ def _fetch_briefing_google_rss(query: str, timeframe: str, edition: str = "IN", 
 
     results = []
     try:
-        resp = requests.get(url, timeout=_BRIEFING_SOURCE_TIMEOUT_SECONDS, headers=DEFAULT_HEADERS)
+        resp = requests.get(url, timeout=_BRIEFING_SOURCE_TIMEOUT, headers=DEFAULT_HEADERS)
         if resp.status_code != 200:
             return results
         feed = feedparser.parse(resp.content)
@@ -815,7 +777,7 @@ def _fetch_briefing_gdelt(query: str, timeframe: str, limit: int = 12) -> list:
 
     results = []
     try:
-        resp = requests.get(url, timeout=_BRIEFING_SOURCE_TIMEOUT_SECONDS, headers=DEFAULT_HEADERS)
+        resp = requests.get(url, timeout=_BRIEFING_SOURCE_TIMEOUT, headers=DEFAULT_HEADERS)
         if resp.status_code != 200 or not resp.text.strip().startswith("{"):
             return results
         data = resp.json()
@@ -1022,8 +984,8 @@ def resolve_briefing_routing(
 def fetch_fresh_news_articles(
     query: str,
     timeframe: str = None,
-    timeout_budget: float = 4.0,
-    max_articles: int = 12,
+    timeout_budget: float = 3.0,
+    max_articles: int = 10,
     category: str = None,
     subtopic: str = None,
     favorites: list = None,
@@ -1080,10 +1042,10 @@ def fetch_fresh_news_articles(
         return res, int((time.perf_counter() - t0) * 1000)
 
     raw_articles = []
-    executor = ThreadPoolExecutor(max_workers=min(6, len(tasks)))
+    executor = ThreadPoolExecutor(max_workers=5)
     try:
         future_map = {executor.submit(_run_timed, fn): name for name, fn in tasks}
-        done, not_done = wait(list(future_map.keys()), timeout=float(timeout_budget))
+        done, not_done = wait(list(future_map.keys()), timeout=min(3.0, float(timeout_budget)))
         for fut in done:
             name = future_map[fut]
             try:
@@ -1183,15 +1145,14 @@ def _generate_briefing_with_gemini(
     timeframe: str,
     articles: list,
     dates: dict,
-    timeout_budget: float = 3.2,
+    timeout_budget: float = 4.5,
     routing: dict = None,
 ):
     """
-    Uses Gemini 2.5 Flash to synthesize retrieved live articles into a strict JSON
-    news briefing (`overview` + 5-10 sourced `bulletins`), tailored to the reader's
-    category/subtopic persona and strictly grounded in retrieved URLs.
+    Uses Gemini 2.5 Flash to synthesize the top 8 retrieved live articles (short 120-char
+    snippets) into a compact JSON news briefing under a hard 4.5-second cap.
     """
-    wait_limit = float(timeout_budget)
+    wait_limit = min(4.5, float(timeout_budget))
     if not ai_client or not types or not articles or wait_limit < 0.8:
         return None
 
@@ -1203,38 +1164,25 @@ def _generate_briefing_with_gemini(
     cat_context = f"{cat_label} ({sub_label})" if sub_label else cat_label
 
     tf_label = {"24h": "Last 24 hours", "7d": "Last 7 days", "any": "Latest available coverage"}.get(timeframe, "Latest")
+    top_articles = articles[:8]
     article_lines = []
     url_lookup = {}
-    for idx, art in enumerate(articles[:12], 1):
+    for idx, art in enumerate(top_articles, 1):
         art_url = art["url"]
         url_lookup[art_url] = art
+        short_snip = (art.get("snippet") or art["title"])[:120].strip()
         article_lines.append(
-            f"[{idx}] Publisher: {art['publisher']} | Published: {art['published_at']}\n"
-            f"Headline: {art['title']}\n"
-            f"Snippet: {art['snippet']}\n"
-            f"URL: {art_url}"
+            f"[{idx}] {art['publisher']} ({art['published_at']}): {art['title']} — {short_snip} | {art_url}"
         )
-    articles_block = "\n\n".join(article_lines)
+    articles_block = "\n".join(article_lines)
 
-    prompt = f"""You are RumorBuster Live News Briefing Engine.
-Today's Reference Date: {dates['ist_str']} ({dates['utc_str']})
-Requested Timeframe: {tf_label}
-Category / Focus: {cat_context}
-Reader Persona Guidance: {persona}
-User Query / Topic: {topic_label}
-
-Retrieved Live News Articles (sorted newest-first):
-{articles_block}
-
-Instructions:
-1. Write a concise 2-3 sentence `overview` tailored to the Reader Persona Guidance above, directly answering the user's question/topic based ONLY on the retrieved articles. Do NOT judge True/Fake and do NOT invent external facts.
-2. Produce between 5 and 10 key `bulletins` covering the most important, distinct updates tailored to this category (or as many as exist if fewer than 5 articles were retrieved).
-3. For every bulletin object provide:
-   - `headline`: short, scannable title
-   - `summary`: 1-2 sentence factual takeaway strictly from the article
-   - `publisher`: exact publisher name
-   - `published_at`: exact published date/time string from the article
-   - `url`: EXACT verbatim URL from one of the retrieved articles above (never invent or alter a URL)."""
+    prompt = (
+        f"RumorBuster Live Briefing ({dates['ist_str']} | {tf_label} | {cat_context}). "
+        f"Persona: {persona} Topic: {topic_label}\n"
+        f"Articles:\n{articles_block}\n"
+        "Return strict JSON: 1) `overview` (concise 2-3 sentence summary grounded ONLY above, no True/Fake verdict), "
+        "2) `bulletins` (5-8 items with `headline`, 1-sentence `summary`, `publisher`, `published_at`, exact verbatim `url`)."
+    )
 
     def _invoke():
         return ai_client.models.generate_content(
@@ -1365,10 +1313,18 @@ def _build_feed_fallback_briefing(user_query: str, timeframe: str, articles: lis
         "any": "recent live coverage",
     }.get(timeframe, "recent live coverage")
 
+    top_headlines = [a.get("title", "").strip() for a in articles[:2] if a.get("title")]
+    if len(top_headlines) >= 2:
+        headline_summary = f"Key headlines include \"{top_headlines[0]}\" and \"{top_headlines[1]}\""
+    elif top_headlines:
+        headline_summary = f"Leading coverage highlights \"{top_headlines[0]}\""
+    else:
+        headline_summary = f"Retrieved {len(articles)} recent updates for \"{user_query}\""
+
     overview = (
-        f"Retrieved {len(articles)} live reports covering \"{user_query}\" across {tf_phrase} "
-        f"from sources including {', '.join(top_pubs)}. "
-        f"AI narrative summarization is temporarily in feed fallback mode; newest headlines and direct links are listed below as of {dates['ist_str']}."
+        f"Live news across {tf_phrase} for \"{user_query}\" ({', '.join(top_pubs)}): "
+        f"{headline_summary} as of {dates['ist_str']}. "
+        "Select any bulletin or extracted source link below to read the full dispatches."
     )
 
     bulletins = []
@@ -1444,12 +1400,12 @@ def live_news_briefing(
         url_info = extract_claim_from_url(raw_input, timeout_budget=url_budget)
         topic_for_search = url_info.get("headline") or url_info.get("extracted_text") or raw_input
 
-    search_budget = max(1.5, min(4.0, deadline - time.monotonic() - 1.5))
+    search_budget = min(3.0, max(1.5, deadline - time.monotonic() - 1.5))
     fetch_res = fetch_fresh_news_articles(
         topic_for_search,
         timeframe=resolved_tf,
         timeout_budget=search_budget,
-        max_articles=12,
+        max_articles=10,
         category=category,
         subtopic=subtopic,
         favorites=favorites,
@@ -1464,7 +1420,7 @@ def live_news_briefing(
     query_sha256 = hashlib.sha256((raw_input or display_topic).encode("utf-8")).hexdigest()
 
     if articles:
-        ai_budget = max(0.0, deadline - time.monotonic() - 0.15)
+        ai_budget = min(4.5, max(0.0, deadline - time.monotonic() - 0.1))
         gemini_out = _generate_briefing_with_gemini(
             display_topic,
             resolved_tf,
