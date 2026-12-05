@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RumorBuster - Digital Content Verification & Forensic Analysis</title>
+    <title>RumorBuster — Digital Content Verification &amp; Forensic Analysis</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script>
         (function() {
@@ -17,25 +20,58 @@
     </script>
 </head>
 <body>
-    <header>
-        <a href="{{ url_for('index') }}" class="logo">RUMORBUSTER</a>
-        <nav class="nav-links">
-            <a href="{{ url_for('overview') }}">Overview</a>
-            {% if session.get('user_id') %}
-                <a href="{{ url_for('dashboard') }}">Dashboard</a>
-                <a href="{{ url_for('live_fact_check_ui') }}">Live Search</a>
-                <a href="{{ url_for('origin_trace_ui') }}">Origin Tracer</a>
-                <a href="{{ url_for('history') }}">History</a>
-                <span style="color: var(--accent); font-weight: bold; margin-left: 0.5rem; margin-right: 0.5rem;">👤 {{ session.get('username') }}</span>
-                <a href="{{ url_for('logout') }}" class="btn btn-secondary" style="padding: 0.25rem 0.75rem; font-size: 0.85rem;">Logout</a>
-            {% else %}
-                <a href="{{ url_for('login') }}">Login</a>
-                <a href="{{ url_for('register') }}" class="btn" style="padding: 0.25rem 0.75rem; font-size: 0.85rem;">Register</a>
-            {% endif %}
-            <button id="themeToggleBtn" class="theme-toggle-btn" aria-label="Toggle Dark Mode" title="Toggle Dark/Light Mode">
-                <span id="themeToggleIcon">🌙</span>
-            </button>
-        </nav>
+    <header class="rb-navbar">
+        <div class="rb-navbar-inner">
+            <a href="{{ url_for('index') }}" class="logo rb-brand">
+                <span class="rb-brand-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="m9 12 2 2 4-4"/>
+                    </svg>
+                </span>
+                <span class="rb-brand-text">RumorBuster</span>
+            </a>
+
+            <nav id="primaryNavDrawer" class="nav-links rb-nav-links" aria-label="Primary Navigation">
+                {% if session.get('user_id') %}
+                    <a href="{{ url_for('news_analysis') }}" class="rb-nav-link {% if request.endpoint == 'news_analysis' %}is-active{% endif %}">News Verify</a>
+                    <a href="{{ url_for('live_fact_check_ui') }}" class="rb-nav-link {% if request.endpoint == 'live_fact_check_ui' %}is-active{% endif %}">Live Search</a>
+                    <a href="{{ url_for('image_analysis') }}" class="rb-nav-link {% if request.endpoint == 'image_analysis' %}is-active{% endif %}">Image Forensics</a>
+                    <a href="{{ url_for('video_analysis') }}" class="rb-nav-link {% if request.endpoint == 'video_analysis' %}is-active{% endif %}">Video Analysis</a>
+                    <a href="{{ url_for('origin_trace_ui') }}" class="rb-nav-link {% if request.endpoint == 'origin_trace_ui' %}is-active{% endif %}">Origin Tracer</a>
+                    <a href="{{ url_for('file_integrity') }}" class="rb-nav-link {% if request.endpoint == 'file_integrity' %}is-active{% endif %}">File Integrity</a>
+                    <a href="{{ url_for('history') }}" class="rb-nav-link {% if request.endpoint == 'history' %}is-active{% endif %}">History</a>
+                    <a href="{{ url_for('overview') }}" class="rb-nav-link {% if request.endpoint == 'overview' %}is-active{% endif %}">Overview</a>
+                {% else %}
+                    <a href="{{ url_for('overview') }}" class="rb-nav-link {% if request.endpoint == 'overview' %}is-active{% endif %}">Overview</a>
+                    <a href="{{ url_for('login') }}" class="rb-nav-link {% if request.endpoint == 'login' %}is-active{% endif %}">Login</a>
+                    <a href="{{ url_for('register') }}" class="btn rb-nav-cta">Get Started</a>
+                {% endif %}
+
+                {% if session.get('user_id') %}
+                <div class="rb-nav-account">
+                    <a href="{{ url_for('dashboard') }}" class="rb-user-chip {% if request.endpoint == 'dashboard' %}is-active{% endif %}" title="Open Forensic Dashboard">
+                        <span class="rb-user-dot"></span>
+                        <span>{{ session.get('username') }}</span>
+                    </a>
+                    <a href="{{ url_for('logout') }}" class="btn btn-secondary rb-logout-btn">Logout</a>
+                </div>
+                {% endif %}
+            </nav>
+
+            <div class="rb-nav-controls">
+                <button id="themeToggleBtn" class="theme-toggle-btn" aria-label="Toggle Dark Mode" title="Toggle Dark/Light Mode">
+                    <span id="themeToggleIcon">🌙</span>
+                </button>
+                <button id="mobileNavToggle" class="rb-mobile-toggle" type="button" aria-label="Toggle Navigation Menu" aria-expanded="false" aria-controls="primaryNavDrawer">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <line x1="3" y1="6" x2="21" y2="6"/>
+                        <line x1="3" y1="12" x2="21" y2="12"/>
+                        <line x1="3" y1="18" x2="21" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
     </header>
 
     <div class="container">
@@ -76,14 +112,7 @@
                             <div class="status-item">
                                 <span class="status-badge-live"><span class="status-dot"></span> Operational</span>
                                 <div class="status-text">
-                                    <strong>News Analysis</strong> (NLP / Machine Learning), <strong>Live Web Fact-Checker</strong> (Real-time AI RAG Search), <strong>Image Forensic Analysis</strong> (MTCNN / EfficientNet), <strong>Video Analysis</strong>, and <strong>File Integrity</strong> modules are active and fully operational.
-                                </div>
-                            </div>
-                            <div class="status-divider"></div>
-                            <div class="status-item">
-                                <span class="status-badge-dev"><span class="status-dot"></span> In Development</span>
-                                <div class="status-text">
-                                    <strong>Origin Tracer</strong> (Wayback Machine &amp; ICANN Provenance) module is currently in active development.
+                                    <strong>News Analysis</strong> (Multi-Source RAG + Gemini 2.5 Flash), <strong>Live Web Fact-Checker</strong>, <strong>Image Forensic Analysis</strong> (MTCNN / EfficientNet), <strong>Video Analysis</strong>, <strong>Origin Tracer</strong>, and <strong>File Integrity</strong> modules are active and operational.
                                 </div>
                             </div>
                         </div>
@@ -93,10 +122,11 @@
             <div class="footer-bottom-bar">
                 <p>&copy; 2026 RumorBuster. Dedicated to digital content verification and media integrity.</p>
                 <div style="margin-top: 0.5rem; display: flex; justify-content: center; gap: 1.5rem; font-size: 0.85rem; flex-wrap: wrap;">
-                    <a href="{{ url_for('overview') }}" style="color: var(--accent); text-decoration: none; font-weight: 600;">ℹ️ App Overview</a>
-                    <a href="{{ url_for('complete_project_manual_pdf') }}" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 600;">📘 Complete Project Manual (PDF)</a>
-                    <a href="{{ url_for('presentation_guide_pdf') }}" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 500;">📄 Presentation Defense Guide (PDF)</a>
-                    <a href="{{ url_for('presentation_slides_pptx') }}" style="color: var(--accent); text-decoration: none; font-weight: 500;">📊 Project Presentation Slides (.PPTX)</a>
+                    <a href="{{ url_for('overview') }}" style="color: var(--accent); text-decoration: none; font-weight: 600;">App Overview</a>
+                    <a href="{{ url_for('project_summary_pdf') }}" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 600;">Project Summary (PDF)</a>
+                    <a href="{{ url_for('complete_project_manual_pdf') }}" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 500;">Complete Project Manual (PDF)</a>
+                    <a href="{{ url_for('presentation_guide_pdf') }}" target="_blank" style="color: var(--accent); text-decoration: none; font-weight: 500;">Presentation Defense Guide (PDF)</a>
+                    <a href="{{ url_for('presentation_slides_pptx') }}" style="color: var(--accent); text-decoration: none; font-weight: 500;">Presentation Slides (.PPTX)</a>
                 </div>
             </div>
         </div>

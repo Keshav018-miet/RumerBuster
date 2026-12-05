@@ -26,6 +26,22 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Mobile Responsive Navbar Drawer Toggle
+    const mobileNavToggle = document.getElementById('mobileNavToggle');
+    const primaryNavDrawer = document.getElementById('primaryNavDrawer');
+    if (mobileNavToggle && primaryNavDrawer) {
+        mobileNavToggle.addEventListener('click', () => {
+            const isOpen = primaryNavDrawer.classList.toggle('is-open');
+            mobileNavToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        });
+        document.addEventListener('click', (evt) => {
+            if (!primaryNavDrawer.contains(evt.target) && !mobileNavToggle.contains(evt.target)) {
+                primaryNavDrawer.classList.remove('is-open');
+                mobileNavToggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
+
     const uploadForms = document.querySelectorAll('form[enctype="multipart/form-data"]');
     uploadForms.forEach(form => {
         form.addEventListener('submit', function() {
