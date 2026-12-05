@@ -1,5 +1,6 @@
 import os
 import uuid
+import secrets
 from functools import wraps
 from flask import Flask, render_template, request, redirect, url_for, flash, session, send_from_directory
 from werkzeug.utils import secure_filename
@@ -42,7 +43,11 @@ template_dir = os.path.join(basedir, 'templates')
 static_dir = os.path.join(basedir, 'static')
 
 app = Flask(__name__, template_folder=template_dir, static_folder=static_dir)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "rumorbuster_secret_key_app")
+app.secret_key = (
+    os.environ.get("SECRET_KEY")
+    or os.environ.get("FLASK_SECRET_KEY")
+    or secrets.token_hex(32)
+)
 
 @app.route('/static/<path:filename>', endpoint='custom_static_serve')
 def custom_static_serve(filename):
@@ -610,7 +615,7 @@ def api_origin_trace():
     report = source_tracer.build_origin_trace_report(
         query,
         client_ip=client_ip,
-        factcheck_api_key=os.getenv('GEMINI_API_KEY')
+        factcheck_api_key=os.getenv('GOOGLE_FACT_CHECK_API_KEY') or os.getenv('GEMINI_API_KEY')
     )
     
     # Save to main forensic_records as well for universal audit chain

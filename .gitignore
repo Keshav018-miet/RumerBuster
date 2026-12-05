@@ -1,18 +1,34 @@
+# Byte-compiled / caches
 __pycache__/
+*.py[cod]
+*$py.class
 *.pyc
 *.pyo
 *.pyd
 .Python
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Virtual environments
 env/
 venv/
 .venv/
 env.bak/
 venv.bak/
+
+# User uploads (keep folder tracked via .gitkeep only)
 uploads/*
 !uploads/.gitkeep
+
+# Local SQLite databases
 truthscan.db
 rumorbuster.db
 *.db
+
+# Local tunnel binaries & misc
 cloudflared*.exe
 andrej-karpathy-skills-main/
 .DS_Store
