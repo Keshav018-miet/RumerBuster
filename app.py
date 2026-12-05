@@ -237,7 +237,9 @@ def overview():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
-    if session.get('user_id'):
+    if request.method == 'GET' and request.args.get('switch') == '1':
+        session.clear()
+    elif session.get('user_id'):
         return redirect(url_for('dashboard'))
         
     if request.method == 'POST':

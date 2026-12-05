@@ -2,10 +2,14 @@ document.addEventListener('DOMContentLoaded', () => {
     // Theme Toggle Handler
     const themeToggleBtn = document.getElementById('themeToggleBtn');
     const themeToggleIcon = document.getElementById('themeToggleIcon');
+    const themeModeLabel = document.getElementById('themeModeLabel');
 
     function updateThemeUI(theme) {
         if (themeToggleIcon) {
             themeToggleIcon.textContent = theme === 'dark' ? '☀️' : '🌙';
+        }
+        if (themeModeLabel) {
+            themeModeLabel.textContent = theme === 'dark' ? 'Dark' : 'Light';
         }
         if (themeToggleBtn) {
             themeToggleBtn.setAttribute('title', theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode');
@@ -26,21 +30,60 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Mobile Responsive Navbar Drawer Toggle
+    // YouTube-Style Account Avatar Dropdown + Mobile Drawer Toggles
     const mobileNavToggle = document.getElementById('mobileNavToggle');
     const primaryNavDrawer = document.getElementById('primaryNavDrawer');
-    if (mobileNavToggle && primaryNavDrawer) {
-        mobileNavToggle.addEventListener('click', () => {
-            const isOpen = primaryNavDrawer.classList.toggle('is-open');
-            mobileNavToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-        });
-        document.addEventListener('click', (evt) => {
-            if (!primaryNavDrawer.contains(evt.target) && !mobileNavToggle.contains(evt.target)) {
-                primaryNavDrawer.classList.remove('is-open');
-                mobileNavToggle.setAttribute('aria-expanded', 'false');
-            }
+    const accountMenuWrap = document.getElementById('accountMenuWrap');
+    const accountMenuBtn = document.getElementById('accountMenuBtn');
+    const accountMenuDropdown = document.getElementById('accountMenuDropdown');
+
+    function closeAccountDropdown() {
+        if (accountMenuDropdown && accountMenuBtn) {
+            accountMenuDropdown.classList.remove('is-open');
+            accountMenuBtn.setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    function closeMobileNavDrawer() {
+        if (primaryNavDrawer && mobileNavToggle) {
+            primaryNavDrawer.classList.remove('is-open');
+            mobileNavToggle.setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    if (accountMenuBtn && accountMenuDropdown) {
+        accountMenuBtn.addEventListener('click', (evt) => {
+            evt.stopPropagation();
+            const isOpen = accountMenuDropdown.classList.toggle('is-open');
+            accountMenuBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            if (isOpen) closeMobileNavDrawer();
         });
     }
+
+    if (mobileNavToggle && primaryNavDrawer) {
+        mobileNavToggle.addEventListener('click', (evt) => {
+            evt.stopPropagation();
+            const isOpen = primaryNavDrawer.classList.toggle('is-open');
+            mobileNavToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            if (isOpen) closeAccountDropdown();
+        });
+    }
+
+    document.addEventListener('click', (evt) => {
+        if (accountMenuWrap && !accountMenuWrap.contains(evt.target)) {
+            closeAccountDropdown();
+        }
+        if (primaryNavDrawer && mobileNavToggle && !primaryNavDrawer.contains(evt.target) && !mobileNavToggle.contains(evt.target)) {
+            closeMobileNavDrawer();
+        }
+    });
+
+    document.addEventListener('keydown', (evt) => {
+        if (evt.key === 'Escape') {
+            closeAccountDropdown();
+            closeMobileNavDrawer();
+        }
+    });
 
     const uploadForms = document.querySelectorAll('form[enctype="multipart/form-data"]');
     uploadForms.forEach(form => {
