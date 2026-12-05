@@ -111,61 +111,68 @@ header, header.rb-navbar {
 }
 
 .rb-navbar-inner {
-    max-width: 1260px;
+    max-width: 1320px;
     width: 100%;
+    height: 58px;
     margin: 0 auto;
-    padding: 0.78rem 1.75rem;
+    padding: 0 1.25rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0.75rem;
     position: relative;
 }
 
 .logo, .rb-brand {
     display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
-    font-size: 1.15rem;
+    gap: 0.5rem;
+    font-size: 1.06rem;
     font-weight: 800;
     color: var(--text-primary);
     text-decoration: none;
     letter-spacing: -0.02em;
+    white-space: nowrap;
     flex-shrink: 0;
 }
 
 .rb-brand-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
     background-color: var(--accent);
     color: #FFFFFF;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
+    flex-shrink: 0;
 }
 
 .rb-brand-text {
     color: var(--text-primary);
+    white-space: nowrap;
 }
 
 .nav-links, .rb-nav-links {
     display: flex;
     align-items: center;
-    gap: 0.2rem;
+    gap: 0.12rem;
     flex-wrap: nowrap;
+    min-width: 0;
 }
 
 .nav-links a.rb-nav-link {
     color: var(--text-muted);
     text-decoration: none;
     margin-left: 0;
-    padding: 0.42rem 0.72rem;
-    border-radius: 8px;
+    padding: 0.34rem 0.56rem;
+    border-radius: 7px;
     font-weight: 600;
-    font-size: 0.86rem;
+    font-size: 0.815rem;
+    line-height: 1.2;
     white-space: nowrap;
+    flex-shrink: 0;
     transition: color 0.18s ease, background-color 0.18s ease;
 }
 
@@ -180,37 +187,41 @@ header, header.rb-navbar {
 }
 
 .rb-nav-cta {
-    margin-left: 0.4rem;
-    padding: 0.42rem 0.9rem !important;
-    min-height: 36px !important;
-    font-size: 0.85rem !important;
+    margin-left: 0.35rem;
+    padding: 0.36rem 0.85rem !important;
+    min-height: 32px !important;
+    font-size: 0.815rem !important;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
-.rb-nav-account {
+.rb-nav-controls {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    margin-left: 0.45rem;
-    padding-left: 0.65rem;
-    border-left: 1px solid var(--border);
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .rb-user-chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.34rem 0.7rem;
+    gap: 0.38rem;
+    height: 34px;
+    padding: 0 0.68rem;
     border-radius: 999px;
     border: 1px solid var(--border);
     background-color: var(--surface-subtle);
     color: var(--text-primary) !important;
-    font-size: 0.8rem !important;
+    font-size: 0.79rem !important;
     font-weight: 600 !important;
-    margin-left: 0 !important;
     text-decoration: none;
     white-space: nowrap;
+    flex-shrink: 0;
+    transition: border-color 0.18s ease, color 0.18s ease;
 }
 
+.rb-user-chip:hover,
 .rb-user-chip.is-active {
     border-color: var(--accent);
     color: var(--accent) !important;
@@ -221,52 +232,79 @@ header, header.rb-navbar {
     height: 7px;
     border-radius: 50%;
     background-color: var(--success);
+    flex-shrink: 0;
 }
 
-.rb-logout-btn {
-    padding: 0.35rem 0.75rem !important;
-    min-height: 34px !important;
-    font-size: 0.8rem !important;
+.rb-user-name {
+    white-space: nowrap;
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.rb-nav-controls {
+.rb-auth-icon-btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background-color: var(--surface-subtle);
+    color: var(--text-primary);
+    text-decoration: none;
+    white-space: nowrap;
     flex-shrink: 0;
+    transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+.rb-auth-icon-btn:hover,
+.rb-auth-icon-btn.is-active {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+    color: var(--accent);
+}
+
+.rb-auth-icon-btn.is-logout:hover {
+    border-color: var(--danger);
+    background-color: var(--danger-soft);
+    color: var(--danger);
 }
 
 .rb-mobile-toggle {
     display: none;
     align-items: center;
     justify-content: center;
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
     border-radius: 8px;
     border: 1px solid var(--border);
     background-color: var(--surface-subtle);
     color: var(--text-primary);
     cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .theme-toggle-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 999px;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
     background-color: var(--toggle-bg);
     border: 1px solid var(--border);
     color: var(--text-primary);
     cursor: pointer;
-    font-size: 1rem;
+    font-size: 0.95rem;
     line-height: 1;
     transition: background-color 0.2s ease, border-color 0.2s ease;
     margin-left: 0;
     padding: 0;
     outline: none;
     flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .theme-toggle-btn:hover {
@@ -282,13 +320,13 @@ header, header.rb-navbar {
 .container {
     max-width: 1200px;
     margin: 0 auto;
-    padding: 2.5rem 2rem;
+    padding: 2.25rem 2rem;
     flex: 1;
     width: 100%;
 }
 
 /* Responsive Mobile Drawer for Navbar */
-@media (max-width: 1080px) {
+@media (max-width: 1120px) {
     .rb-mobile-toggle {
         display: inline-flex;
     }
@@ -301,10 +339,10 @@ header, header.rb-navbar {
         right: 0;
         flex-direction: column;
         align-items: stretch;
-        gap: 0.35rem;
+        gap: 0.3rem;
         background-color: var(--surface);
         border-bottom: 1px solid var(--border);
-        padding: 1rem 1.25rem 1.25rem;
+        padding: 0.85rem 1.25rem 1rem;
         box-shadow: var(--shadow-lg);
         z-index: 999;
     }
@@ -313,14 +351,10 @@ header, header.rb-navbar {
         display: flex;
     }
 
-    .rb-nav-account {
+    .rb-nav-cta {
         margin-left: 0;
-        padding-left: 0;
-        padding-top: 0.65rem;
-        margin-top: 0.35rem;
-        border-left: none;
-        border-top: 1px solid var(--border);
-        justify-content: space-between;
+        margin-top: 0.25rem;
+        width: 100%;
     }
 }
 
@@ -941,7 +975,7 @@ input, textarea, select {
 /* Mobile Media Queries */
 @media (max-width: 768px) {
     .rb-navbar-inner {
-        padding: 0.65rem 1rem;
+        padding: 0 0.9rem;
     }
 
     /* Ensure content containers don't overflow */
