@@ -69,12 +69,13 @@
         </div>
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
             <a href="#slide-01" class="sample-pill" style="text-decoration: none;">01. Problem &amp; Objective</a>
-            <a href="#slide-02" class="sample-pill" style="text-decoration: none;">02. Architecture &amp; Pipeline</a>
-            <a href="#slide-03" class="sample-pill" style="text-decoration: none;">03. Text &amp; News Verification</a>
-            <a href="#slide-04" class="sample-pill" style="text-decoration: none;">04. Computer Vision Forensics</a>
-            <a href="#slide-05" class="sample-pill" style="text-decoration: none;">05. Cryptographic Forensics</a>
-            <a href="#slide-06" class="sample-pill" style="text-decoration: none;">06. DevOps &amp; Infrastructure</a>
-            <a href="#slide-07" class="sample-pill" style="text-decoration: none;">07. Benchmarks &amp; Roadmap</a>
+            <a href="#slide-02" class="sample-pill" style="text-decoration: none;">02. Methodology &amp; Workflow</a>
+            <a href="#slide-03" class="sample-pill" style="text-decoration: none;">03. Architecture &amp; Pipeline</a>
+            <a href="#slide-04" class="sample-pill" style="text-decoration: none;">04. Text &amp; News Verification</a>
+            <a href="#slide-05" class="sample-pill" style="text-decoration: none;">05. Computer Vision Forensics</a>
+            <a href="#slide-06" class="sample-pill" style="text-decoration: none;">06. Cryptographic Forensics</a>
+            <a href="#slide-07" class="sample-pill" style="text-decoration: none;">07. DevOps &amp; Infrastructure</a>
+            <a href="#slide-08" class="sample-pill" style="text-decoration: none;">08. Benchmarks &amp; Roadmap</a>
         </div>
     </div>
 
@@ -145,14 +146,103 @@
     </section>
 
     <!-- ========================================== -->
-    <!-- SLIDE 02: ARCHITECTURE & PIPELINE          -->
+    <!-- SLIDE 02: METHODOLOGY & WORKFLOW           -->
     <!-- ========================================== -->
     <section id="slide-02" class="card" style="margin-bottom: 2.5rem; border-radius: 16px; scroll-margin-top: 2rem;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem;">
             <div>
                 <span class="slide-num-badge">SLIDE 02</span>
                 <h2 style="font-size: 1.6rem; font-weight: 700; color: var(--text-primary); margin: 0.35rem 0 0.2rem 0;">
-                    02. ARCHITECTURE &amp; PIPELINE
+                    02. METHODOLOGY &amp; WORKFLOW
+                </h2>
+                <div style="font-size: 1.05rem; font-weight: 600; color: var(--accent);">
+                    End-to-End Verification &amp; Forensic Methodology
+                </div>
+            </div>
+            <span style="font-size: 0.85rem; color: var(--text-muted); font-style: italic;">
+                Four-phase deterministic and AI-hybrid workflow from sanitized ingestion to auditable proof.
+            </span>
+        </div>
+
+        <!-- 4-Phase Process Flow Strip -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+            <div style="background: var(--bg-color); border: 1px solid var(--border-color); border-top: 3px solid #38BDF8; border-radius: 12px; padding: 1.15rem;">
+                <div style="font-size: 0.75rem; font-weight: 800; color: #0284C7; letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 0.35rem;">Phase 01</div>
+                <div style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.45rem;">Validation &amp; SSRF Defense</div>
+                <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0; line-height: 1.5;">
+                    URLs pass <code>looks_like_url()</code> and <code>is_safe_public_url()</code> (ports 80/443, global IPs only); uploads are sanitized with <code>secure_filename</code> and capped at 50 MB.
+                </p>
+            </div>
+            <div style="background: var(--bg-color); border: 1px solid var(--border-color); border-top: 3px solid #10B981; border-radius: 12px; padding: 1.15rem;">
+                <div style="font-size: 0.75rem; font-weight: 800; color: #059669; letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 0.35rem;">Phase 02</div>
+                <div style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.45rem;">Routing &amp; Feature Extraction</div>
+                <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0; line-height: 1.5;">
+                    Local keyword cleaning (&lt;5 ms) strips stopwords and routes category personas; MTCNN aligns facial regions with a <strong>+30% boundary margin</strong>.
+                </p>
+            </div>
+            <div style="background: var(--bg-color); border: 1px solid var(--border-color); border-top: 3px solid #8B5CF6; border-radius: 12px; padding: 1.15rem;">
+                <div style="font-size: 0.75rem; font-weight: 800; color: #7C3AED; letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 0.35rem;">Phase 03</div>
+                <div style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.45rem;">Parallel Retrieval &amp; ML</div>
+                <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0; line-height: 1.5;">
+                    <code>ThreadPoolExecutor(max_workers=5)</code> (3.0 s wait cap) fetches Google News, GDELT &amp; PIB concurrently alongside TF-IDF LR and <code>EfficientNet-B7</code>.
+                </p>
+            </div>
+            <div style="background: var(--bg-color); border: 1px solid var(--border-color); border-top: 3px solid #F59E0B; border-radius: 12px; padding: 1.15rem;">
+                <div style="font-size: 0.75rem; font-weight: 800; color: #D97706; letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 0.35rem;">Phase 04</div>
+                <div style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.45rem;">Consensus, Fallback &amp; Audit</div>
+                <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0; line-height: 1.5;">
+                    Gemini 2.5 Flash scores structured JSON within 4.5 s (with deterministic no-LLM fallback) before persisting SHA-256, pHash, and UUIDv4 custody logs.
+                </p>
+            </div>
+        </div>
+
+        <!-- Two Methodological Pillars -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem;">
+            <div style="background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem;">
+                <h3 style="font-size: 1.15rem; color: var(--accent); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <span>🧪</span> Text &amp; Real-Time RAG Methodology
+                </h3>
+                <ul style="padding-left: 1.25rem; margin: 0; display: flex; flex-direction: column; gap: 0.85rem; font-size: 0.92rem; color: var(--text-secondary); line-height: 1.55;">
+                    <li>
+                        <strong style="color: var(--text-primary);">Hybrid Lexical + Retrieval Scoring:</strong> Pairs sub-3 ms TF-IDF bigram classification with live multi-source evidence cached for 600 s in <code>VerificationTTLCache</code>.
+                    </li>
+                    <li>
+                        <strong style="color: var(--text-primary);">Recency &amp; Credibility Filtering:</strong> Enforces <code>24h</code>/<code>7d</code> windows, deduplicates syndicated articles, and elevates tier-1 &amp; official PIB/government communiques.
+                    </li>
+                    <li>
+                        <strong style="color: var(--text-primary);">Zero-Timeout Graceful Fallback:</strong> On LLM latency or quota limits, <code>_synthesize_live_evidence_no_llm()</code> and <code>_build_feed_fallback_briefing()</code> guarantee instant valid output.
+                    </li>
+                </ul>
+            </div>
+
+            <div style="background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem;">
+                <h3 style="font-size: 1.15rem; color: var(--text-primary); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <span>🔬</span> Vision &amp; Provenance Methodology
+                </h3>
+                <ul style="padding-left: 1.25rem; margin: 0; display: flex; flex-direction: column; gap: 0.85rem; font-size: 0.92rem; color: var(--text-secondary); line-height: 1.55;">
+                    <li>
+                        <strong style="color: var(--text-primary);">Seam-Preserving Face Forensics:</strong> Expands MTCNN facial bounding boxes by 30% before 380x380 ImageNet-normalized <code>tf_efficientnet_b7_ns</code> inference.
+                    </li>
+                    <li>
+                        <strong style="color: var(--text-primary);">Cryptographic + Perceptual Pairing:</strong> Combines bit-exact SHA-256 hashing with DCT perceptual hashing (<code>pHash</code>) and EXIF software-signature parsing.
+                    </li>
+                    <li>
+                        <strong style="color: var(--text-primary);">Multi-Index Origin Tracing:</strong> Correlates Wayback CDX snapshots, domain RDAP records, and Google Fact Check indexes into immutable SQLite (WAL) audit trails.
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- SLIDE 03: ARCHITECTURE & PIPELINE          -->
+    <!-- ========================================== -->
+    <section id="slide-03" class="card" style="margin-bottom: 2.5rem; border-radius: 16px; scroll-margin-top: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem;">
+            <div>
+                <span class="slide-num-badge">SLIDE 03</span>
+                <h2 style="font-size: 1.6rem; font-weight: 700; color: var(--text-primary); margin: 0.35rem 0 0.2rem 0;">
+                    03. ARCHITECTURE &amp; PIPELINE
                 </h2>
                 <div style="font-size: 1.05rem; font-weight: 600; color: var(--accent);">
                     Modular Multi-Tier Forensic Engineering
@@ -235,14 +325,14 @@
     </section>
 
     <!-- ========================================== -->
-    <!-- SLIDE 03: TEXT & NEWS VERIFICATION         -->
+    <!-- SLIDE 04: TEXT & NEWS VERIFICATION         -->
     <!-- ========================================== -->
-    <section id="slide-03" class="card" style="margin-bottom: 2.5rem; border-radius: 16px; scroll-margin-top: 2rem;">
+    <section id="slide-04" class="card" style="margin-bottom: 2.5rem; border-radius: 16px; scroll-margin-top: 2rem;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem;">
             <div>
-                <span class="slide-num-badge">SLIDE 03</span>
+                <span class="slide-num-badge">SLIDE 04</span>
                 <h2 style="font-size: 1.6rem; font-weight: 700; color: var(--text-primary); margin: 0.35rem 0 0.2rem 0;">
-                    03. TEXT &amp; NEWS VERIFICATION
+                    04. TEXT &amp; NEWS VERIFICATION
                 </h2>
                 <div style="font-size: 1.05rem; font-weight: 600; color: var(--accent);">
                     Multi-Source RAG &amp; Consensus Scoring Engine
@@ -304,14 +394,14 @@
     </section>
 
     <!-- ========================================== -->
-    <!-- SLIDE 04: COMPUTER VISION FORENSICS        -->
+    <!-- SLIDE 05: COMPUTER VISION FORENSICS        -->
     <!-- ========================================== -->
-    <section id="slide-04" class="card" style="margin-bottom: 2.5rem; border-radius: 16px; scroll-margin-top: 2rem;">
+    <section id="slide-05" class="card" style="margin-bottom: 2.5rem; border-radius: 16px; scroll-margin-top: 2rem;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem;">
             <div>
-                <span class="slide-num-badge">SLIDE 04</span>
+                <span class="slide-num-badge">SLIDE 05</span>
                 <h2 style="font-size: 1.6rem; font-weight: 700; color: var(--text-primary); margin: 0.35rem 0 0.2rem 0;">
-                    04. COMPUTER VISION FORENSICS
+                    05. COMPUTER VISION FORENSICS
                 </h2>
                 <div style="font-size: 1.05rem; font-weight: 600; color: var(--accent);">
                     Neural Deepfake Detection &amp; Facial Analysis
@@ -370,14 +460,14 @@
     </section>
 
     <!-- ========================================== -->
-    <!-- SLIDE 05: CRYPTOGRAPHIC FORENSICS          -->
+    <!-- SLIDE 06: CRYPTOGRAPHIC FORENSICS          -->
     <!-- ========================================== -->
-    <section id="slide-05" class="card" style="margin-bottom: 2.5rem; border-radius: 16px; scroll-margin-top: 2rem;">
+    <section id="slide-06" class="card" style="margin-bottom: 2.5rem; border-radius: 16px; scroll-margin-top: 2rem;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem;">
             <div>
-                <span class="slide-num-badge">SLIDE 05</span>
+                <span class="slide-num-badge">SLIDE 06</span>
                 <h2 style="font-size: 1.6rem; font-weight: 700; color: var(--text-primary); margin: 0.35rem 0 0.2rem 0;">
-                    05. CRYPTOGRAPHIC FORENSICS
+                    06. CRYPTOGRAPHIC FORENSICS
                 </h2>
                 <div style="font-size: 1.05rem; font-weight: 600; color: var(--accent);">
                     Dual-Layer Integrity &amp; Auditable Evidence
@@ -433,14 +523,14 @@
     </section>
 
     <!-- ========================================== -->
-    <!-- SLIDE 06: DEVOPS & INFRASTRUCTURE          -->
+    <!-- SLIDE 07: DEVOPS & INFRASTRUCTURE          -->
     <!-- ========================================== -->
-    <section id="slide-06" class="card" style="margin-bottom: 2.5rem; border-radius: 16px; scroll-margin-top: 2rem;">
+    <section id="slide-07" class="card" style="margin-bottom: 2.5rem; border-radius: 16px; scroll-margin-top: 2rem;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem;">
             <div>
-                <span class="slide-num-badge">SLIDE 06</span>
+                <span class="slide-num-badge">SLIDE 07</span>
                 <h2 style="font-size: 1.6rem; font-weight: 700; color: var(--text-primary); margin: 0.35rem 0 0.2rem 0;">
-                    06. DEVOPS &amp; INFRASTRUCTURE
+                    07. DEVOPS &amp; INFRASTRUCTURE
                 </h2>
                 <div style="font-size: 1.05rem; font-weight: 600; color: var(--accent);">
                     Production Engineering &amp; Cold-Boot Optimization
@@ -499,14 +589,14 @@
     </section>
 
     <!-- ========================================== -->
-    <!-- SLIDE 07: BENCHMARKS & ROADMAP             -->
+    <!-- SLIDE 08: BENCHMARKS & ROADMAP             -->
     <!-- ========================================== -->
-    <section id="slide-07" class="card" style="margin-bottom: 2.5rem; border-radius: 16px; scroll-margin-top: 2rem;">
+    <section id="slide-08" class="card" style="margin-bottom: 2.5rem; border-radius: 16px; scroll-margin-top: 2rem;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem;">
             <div>
-                <span class="slide-num-badge">SLIDE 07</span>
+                <span class="slide-num-badge">SLIDE 08</span>
                 <h2 style="font-size: 1.6rem; font-weight: 700; color: var(--text-primary); margin: 0.35rem 0 0.2rem 0;">
-                    07. BENCHMARKS &amp; ROADMAP
+                    08. BENCHMARKS &amp; ROADMAP
                 </h2>
                 <div style="font-size: 1.05rem; font-weight: 600; color: var(--accent);">
                     System Metrics, Target Impact &amp; Future Vision

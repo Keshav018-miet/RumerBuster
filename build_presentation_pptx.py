@@ -1,7 +1,7 @@
 """
 build_presentation_pptx.py
 ==========================
-Generates a polished, executive 8-slide widescreen PowerPoint presentation (.pptx)
+Generates a polished, executive 9-slide widescreen PowerPoint presentation (.pptx)
 for RumorBuster using python-pptx.
 """
 
@@ -246,11 +246,118 @@ def create_presentation():
         p_b.space_after = Pt(12)
 
     # =========================================================================
-    # SLIDE 3: SYSTEM ARCHITECTURE & WORKFLOW PIPELINE
+    # SLIDE 3: METHODOLOGY & WORKFLOW
+    # =========================================================================
+    slide_m = prs.slides.add_slide(blank_layout)
+    set_slide_background(slide_m, COLOR_BG_LIGHT)
+    add_header(slide_m, "02. Methodology & Workflow", "End-to-End Verification & Forensic Methodology",
+               "Four-phase deterministic and AI-hybrid workflow from sanitized ingestion to auditable proof.")
+
+    phases = [
+        ("PHASE 01", "Validation & SSRF Defense", RGBColor(2, 132, 199),
+         "URLs pass looks_like_url() and is_safe_public_url() (ports 80/443, global IPs only); uploads are sanitized via secure_filename (50 MB cap)."),
+        ("PHASE 02", "Routing & Extraction", COLOR_ACCENT_EMERALD,
+         "Local keyword cleaning (<5 ms) routes category personas; MTCNN extracts faces with a +30% seam-preserving margin."),
+        ("PHASE 03", "Parallel Retrieval & ML", RGBColor(124, 58, 237),
+         "ThreadPoolExecutor(5) (3.0 s cap) queries Google News, GDELT & PIB concurrently alongside TF-IDF LR and EfficientNet-B7."),
+        ("PHASE 04", "Consensus, Fallback & Audit", RGBColor(217, 119, 6),
+         "Gemini 2.5 Flash scores JSON within 4.5 s (with no-LLM fallback) before persisting SHA-256, pHash & UUIDv4 logs.")
+    ]
+    phase_w = Inches(2.775)
+    phase_gap = Inches(0.2)
+    phase_y = Inches(1.75)
+    phase_h = Inches(1.92)
+    for idx, (p_tag, p_title, p_col, p_desc) in enumerate(phases):
+        px = Inches(0.8) + idx * (phase_w + phase_gap)
+        create_card(slide_m, px, phase_y, phase_w, phase_h)
+        accent_bar = slide_m.shapes.add_shape(MSO_SHAPE.RECTANGLE, px, phase_y, phase_w, Inches(0.06))
+        accent_bar.fill.solid()
+        accent_bar.fill.fore_color.rgb = p_col
+        accent_bar.line.fill.background()
+
+        tb_ph = slide_m.shapes.add_textbox(px + Inches(0.18), phase_y + Inches(0.16), phase_w - Inches(0.36), phase_h - Inches(0.24))
+        tf_ph = tb_ph.text_frame
+        tf_ph.word_wrap = True
+        tf_ph.margin_left = tf_ph.margin_top = tf_ph.margin_right = tf_ph.margin_bottom = 0
+
+        p0 = tf_ph.paragraphs[0]
+        p0.text = p_tag
+        p0.font.size = Pt(8.5)
+        p0.font.bold = True
+        p0.font.color.rgb = p_col
+        p0.font.name = "Segoe UI"
+        p0.space_after = Pt(2)
+
+        p1 = tf_ph.add_paragraph()
+        p1.text = p_title
+        p1.font.size = Pt(11)
+        p1.font.bold = True
+        p1.font.color.rgb = COLOR_TEXT_PRIMARY
+        p1.font.name = "Segoe UI"
+        p1.space_after = Pt(5)
+
+        p2 = tf_ph.add_paragraph()
+        p2.text = p_desc
+        p2.font.size = Pt(8.8)
+        p2.font.color.rgb = COLOR_TEXT_SECONDARY
+        p2.font.name = "Segoe UI"
+
+    create_card(slide_m, Inches(0.8), Inches(3.85), Inches(5.65), Inches(3.05),
+                "Text & Real-Time RAG Methodology", COLOR_ACCENT_BLUE)
+    tb_mr = slide_m.shapes.add_textbox(Inches(1.15), Inches(4.48), Inches(5.0), Inches(2.3))
+    tf_mr = tb_mr.text_frame
+    tf_mr.word_wrap = True
+    mr_points = [
+        ("Hybrid Lexical + RAG Scoring: ", "Pairs sub-3 ms TF-IDF bigram screening with live evidence cached for 600 s in VerificationTTLCache."),
+        ("Recency & Credibility Filtering: ", "Enforces 24h/7d temporal windows, deduplicates articles, and prioritizes PIB and tier-1 outlets."),
+        ("Zero-Timeout Graceful Fallback: ", "_synthesize_live_evidence_no_llm() and _build_feed_fallback_briefing() guarantee valid output if Gemini times out.")
+    ]
+    for i, (k, v) in enumerate(mr_points):
+        p = tf_mr.paragraphs[0] if i == 0 else tf_mr.add_paragraph()
+        r1 = p.add_run()
+        r1.text = "- " + k
+        r1.font.bold = True
+        r1.font.size = Pt(9.5)
+        r1.font.color.rgb = COLOR_TEXT_PRIMARY
+        r1.font.name = "Segoe UI"
+        r2 = p.add_run()
+        r2.text = v
+        r2.font.size = Pt(9.5)
+        r2.font.color.rgb = COLOR_TEXT_SECONDARY
+        r2.font.name = "Segoe UI"
+        p.space_after = Pt(9)
+
+    create_card(slide_m, Inches(6.85), Inches(3.85), Inches(5.65), Inches(3.05),
+                "Vision & Provenance Methodology", COLOR_ACCENT_EMERALD)
+    tb_mv = slide_m.shapes.add_textbox(Inches(7.2), Inches(4.48), Inches(5.0), Inches(2.3))
+    tf_mv = tb_mv.text_frame
+    tf_mv.word_wrap = True
+    mv_points = [
+        ("Seam-Preserving Face Forensics: ", "Expands MTCNN bounding boxes by 30% prior to 380x380 ImageNet-normalized tf_efficientnet_b7_ns inference."),
+        ("Cryptographic + Perceptual Pairing: ", "Combines bit-exact SHA-256 digests with DCT perceptual hashing (pHash) and EXIF software-editing inspection."),
+        ("Multi-Index Origin Tracing: ", "Correlates Wayback CDX snapshots, domain RDAP records, and Fact Check indexes into immutable SQLite (WAL) trails.")
+    ]
+    for i, (k, v) in enumerate(mv_points):
+        p = tf_mv.paragraphs[0] if i == 0 else tf_mv.add_paragraph()
+        r1 = p.add_run()
+        r1.text = "- " + k
+        r1.font.bold = True
+        r1.font.size = Pt(9.5)
+        r1.font.color.rgb = COLOR_TEXT_PRIMARY
+        r1.font.name = "Segoe UI"
+        r2 = p.add_run()
+        r2.text = v
+        r2.font.size = Pt(9.5)
+        r2.font.color.rgb = COLOR_TEXT_SECONDARY
+        r2.font.name = "Segoe UI"
+        p.space_after = Pt(9)
+
+    # =========================================================================
+    # SLIDE 4: SYSTEM ARCHITECTURE & WORKFLOW PIPELINE
     # =========================================================================
     slide3 = prs.slides.add_slide(blank_layout)
     set_slide_background(slide3, COLOR_BG_LIGHT)
-    add_header(slide3, "02. Architecture & Pipeline", "Modular Multi-Tier Forensic Engineering",
+    add_header(slide3, "03. Architecture & Pipeline", "Modular Multi-Tier Forensic Engineering",
                "End-to-end request lifecycle from multi-modal input to cryptographic audit report.")
 
     card_w = Inches(3.68)
@@ -330,11 +437,11 @@ def create_presentation():
         p.space_after = Pt(10)
 
     # =========================================================================
-    # SLIDE 4: REAL-TIME NEWS & MULTI-SOURCE RAG
+    # SLIDE 5: REAL-TIME NEWS & MULTI-SOURCE RAG
     # =========================================================================
     slide4 = prs.slides.add_slide(blank_layout)
     set_slide_background(slide4, COLOR_BG_LIGHT)
-    add_header(slide4, "03. Text & News Verification", "Multi-Source RAG & Consensus Scoring Engine",
+    add_header(slide4, "04. Text & News Verification", "Multi-Source RAG & Consensus Scoring Engine",
                "Eliminating LLM hallucinations by coupling real-time retrieval with structured generative AI.")
 
     create_card(slide4, Inches(0.8), Inches(1.8), Inches(5.65), Inches(5.1),
@@ -387,11 +494,11 @@ def create_presentation():
         p.space_after = Pt(10)
 
     # =========================================================================
-    # SLIDE 5: AI DEEPFAKE DETECTION & COMPUTER VISION
+    # SLIDE 6: AI DEEPFAKE DETECTION & COMPUTER VISION
     # =========================================================================
     slide5 = prs.slides.add_slide(blank_layout)
     set_slide_background(slide5, COLOR_BG_LIGHT)
-    add_header(slide5, "04. Computer Vision Forensics", "Neural Deepfake Detection & Facial Analysis",
+    add_header(slide5, "05. Computer Vision Forensics", "Neural Deepfake Detection & Facial Analysis",
                "Integrating Kaggle DFDC 1st-place winning architecture with MTCNN boundary extraction.")
 
     create_card(slide5, Inches(0.8), Inches(1.8), Inches(5.65), Inches(5.1),
@@ -442,11 +549,11 @@ def create_presentation():
         p.space_after = Pt(12)
 
     # =========================================================================
-    # SLIDE 6: CRYPTOGRAPHIC INTEGRITY & CHAIN OF CUSTODY
+    # SLIDE 7: CRYPTOGRAPHIC INTEGRITY & CHAIN OF CUSTODY
     # =========================================================================
     slide6 = prs.slides.add_slide(blank_layout)
     set_slide_background(slide6, COLOR_BG_LIGHT)
-    add_header(slide6, "05. Cryptographic Forensics", "Dual-Layer Integrity & Auditable Evidence",
+    add_header(slide6, "06. Cryptographic Forensics", "Dual-Layer Integrity & Auditable Evidence",
                "Combining mathematical bit-exact hashing with perceptual frequency footprints.")
 
     create_card(slide6, Inches(0.8), Inches(1.8), Inches(5.65), Inches(5.1),
@@ -497,11 +604,11 @@ def create_presentation():
         p.space_after = Pt(12)
 
     # =========================================================================
-    # SLIDE 7: TECHNICAL STACK & DEPLOYMENT ENGINEERING
+    # SLIDE 8: TECHNICAL STACK & DEPLOYMENT ENGINEERING
     # =========================================================================
     slide7 = prs.slides.add_slide(blank_layout)
     set_slide_background(slide7, COLOR_BG_LIGHT)
-    add_header(slide7, "06. DevOps & Infrastructure", "Production Engineering & Cold-Boot Optimization",
+    add_header(slide7, "07. DevOps & Infrastructure", "Production Engineering & Cold-Boot Optimization",
                "Architectural optimizations enabling serverless deployment and edge delivery.")
 
     create_card(slide7, Inches(0.8), Inches(1.8), Inches(5.65), Inches(5.1),
@@ -553,11 +660,11 @@ def create_presentation():
         p.space_after = Pt(10)
 
     # =========================================================================
-    # SLIDE 8: IMPACT, PERFORMANCE & FUTURE ROADMAP
+    # SLIDE 9: IMPACT, PERFORMANCE & FUTURE ROADMAP
     # =========================================================================
     slide8 = prs.slides.add_slide(blank_layout)
     set_slide_background(slide8, COLOR_BG_LIGHT)
-    add_header(slide8, "07. Benchmarks & Roadmap", "System Metrics, Target Impact & Future Vision",
+    add_header(slide8, "08. Benchmarks & Roadmap", "System Metrics, Target Impact & Future Vision",
                "Empirical benchmarks, stakeholder benefits, and next-generation research roadmap.")
 
     # Top KPI Banner
@@ -642,8 +749,14 @@ def create_presentation():
         r2.font.color.rgb = COLOR_TEXT_SECONDARY
         p.space_after = Pt(10)
 
-    output_path = "RumorBuster_Project_Presentation.pptx"
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    output_path = os.path.join(base_dir, "RumorBuster_Project_Presentation.pptx")
     prs.save(output_path)
+    static_docs_dir = os.path.join(base_dir, "static", "docs")
+    if os.path.isdir(static_docs_dir):
+        static_output = os.path.join(static_docs_dir, "RumorBuster_Project_Presentation.pptx")
+        prs.save(static_output)
+        print(f"Presentation synced to {static_output}")
     print(f"Presentation saved successfully as {output_path}")
     return output_path
 
